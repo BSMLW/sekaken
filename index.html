@@ -514,7 +514,7 @@ function learnHomeHTML() {
   if (!LN) return '';
   return `<div class="card"><div class="row"><h2 style="margin:0">学ぶ</h2><span class="sp"></span><span class="muted" style="font-size:13px">過去問で選んだ要点</span></div>
     ${LN.chapters.map(ch => { const n = lnItems(ch).length, d = lnDone(ch); return `<button class="lchap" data-ch="${ch.id}"><b>${esc(ch.title)}</b><span class="num muted">${d} / ${n}</span><span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span></button>`; }).join('')}
-    <p class="muted" style="margin:10px 0 0;font-size:13px">いまは第1章と日本の遺産の分。ほかの章はこれから足します。</p></div>`;
+    <p class="muted" style="margin:10px 0 0;font-size:13px">全39章。★は過去問(2023年3・7・12月)に出た項目です。</p></div>`;
 }
 function startLearn(chId) {
   const ch = LN.chapters.find(c => c.id === chId), items = lnItems(ch), ln = ST.ln || {};
@@ -544,7 +544,7 @@ function shead() { return `<div class="shead"><button class="btn sm sec" id="qui
 function showLearn(cur) {
   const ch = LN.chapters.find(c => c.id === (cur.intro || cur.ch));
   if (cur.intro) {
-    $('#sw').innerHTML = `${shead()}<div class="rcard"><div class="rb"><span class="chip">配点 ${ch.pts}点</span><h2>${esc(ch.title)}</h2><div class="intro">${ch.intro.map(p => `<p>${esc(p)}</p>`).join('')}</div>${LEGEND}${learnNav(false)}</div></div>`;
+    $('#sw').innerHTML = `${shead()}<div class="rcard"><div class="rb"><span class="chip">${ch.lbl ? esc(ch.lbl) : '配点 ' + ch.pts + '点'}</span><h2>${esc(ch.title)}</h2><div class="intro">${ch.intro.map(p => `<p>${esc(p)}</p>`).join('')}</div>${LEGEND}${learnNav(false)}</div></div>`;
     bindLearnNav(); return;
   }
   ST.lp = ST.lp || {}; if (ST.lp[ch.id] !== S.i) { ST.lp[ch.id] = S.i; save(); }
