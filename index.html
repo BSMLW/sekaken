@@ -203,6 +203,10 @@ s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1
 .lng ul{margin:0;padding:0;list-style:none}.lng li{padding:6px 0;font-size:14.5px;line-height:1.6;border-top:1px solid light-dark(#f6dcd8,#3a2328)}.lng li:first-child{border-top:0}
 .lgnd{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin-top:8px}
 .intro{font-size:16px;line-height:1.8}.intro p{margin:0 0 10px}
+.ltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 10px}.ltab{padding:8px 2px;border-radius:999px;background:var(--card2);font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap;text-align:center}.ltab.on{background:var(--pri);color:light-dark(#fff,#0d1016)}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ltile{display:grid;gap:3px;align-content:start;text-align:left;padding:11px 12px;border-radius:14px;background:var(--card2);min-height:92px}.ltile .no{font-size:11px;font-weight:700;color:var(--mute)}.ltile b{font-size:14px;line-height:1.35}.ltile .bar{height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:auto}.ltile .bar i{display:block;height:100%;background:var(--pri)}.ltile.done{background:var(--okbg)}.ltile.done .no{color:var(--ok)}
+.lcont{display:grid;gap:2px;text-align:left;width:100%;padding:13px 14px;border-radius:14px;background:var(--pri);color:light-dark(#fff,#0d1016);margin-top:10px}.lcont small{opacity:.85;font-size:12px}.lcont b{font-size:16px}
+.lsrch{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-top:10px}.lres{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;background:var(--card2);margin-top:6px;font-size:14px}
 .lchap{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--card2);margin-top:8px;text-align:left;width:100%}
 .lchap .bar{grid-column:1/-1;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.lchap .bar i{display:block;height:100%;background:var(--pri)}
 .sheetbtn{font-size:13px;padding:6px 10px;border-radius:10px;background:var(--card2)}.sheetbtn.on{background:var(--ng);color:#fff}
@@ -510,18 +514,50 @@ function lbodyHTML(L, hide) {
 const LEGEND = '<div class="lgnd"><span><mark><b>太字の黄色</b></mark> 過去問の正解</span><span><s class="ng">打ち消し</s> 過去問に出たウソの選択肢</span><span><span class="star">★</span>過去問に出た</span></div>';
 function lnItems(ch) { return ch.topics ? ch.topics.map(t => ({kind: 't', id: t.id, t})) : ch.order.filter(id => SITE[id] && LN.sites[id]).map(id => ({kind: 's', id})); }
 function lnDone(ch) { const ln = ST.ln || {}; return lnItems(ch).filter(x => ln[x.id]).length; }
-function learnHomeHTML() {
-  if (!LN) return '';
-  return `<div class="card"><div class="row"><h2 style="margin:0">学ぶ</h2><span class="sp"></span><span class="muted" style="font-size:13px">過去問で選んだ要点</span></div>
-    ${LN.chapters.map(ch => { const n = lnItems(ch).length, d = lnDone(ch); return `<button class="lchap" data-ch="${ch.id}"><b>${esc(ch.title)}</b><span class="num muted">${d} / ${n}</span><span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span></button>`; }).join('')}
-    <p class="muted" style="margin:10px 0 0;font-size:13px">全39章。★は過去問(2023年3・7・12月)に出た項目です。</p></div>`;
+let LNQ = '';
+function lnNo(ch) { return +ch.id.slice(1); }
+function lnTab(ch) { const n = lnNo(ch); return n <= 2 ? 'b' : n <= 15 ? 'k1' : n <= 28 ? 'k2' : 'n'; }
+const LTABS = [['b', '基礎・日本'], ['k1', '文化 3-15'], ['k2', '文化 16-28'], ['n', '自然 29-39']];
+function lnShort(ch) { return ch.title.replace(/^第\d+章\s*/, ''); }
+function lnCont() {
+  const cs = LN.chapters, un = c => lnDone(c) < lnItems(c).length, last = cs.find(c => c.id === ST.lastch);
+  if (last && un(last)) return last;
+  const i = last ? cs.indexOf(last) : -1;
+  return cs.slice(i + 1).find(un) || cs.find(un) || null;
 }
-function startLearn(chId) {
+function learnResults() {
+  const q = LNQ.trim(); if (!q) return '';
+  const own = {}; LN.chapters.forEach(c => { if (c.order) c.order.forEach(id => own[id] = c); });
+  const r = Object.keys(LN.sites).filter(id => SITE[id] && own[id] && SITE[id].n.includes(q)).slice(0, 8);
+  return r.length ? r.map(id => `<button class="lres" data-ch="${own[id].id}" data-site="${id}"><span>${esc(SITE[id].n)}</span><span class="muted">第${lnNo(own[id])}章</span></button>`).join('') : '<p class="muted" style="margin:8px 0 0;font-size:13px">見つかりません(遺産名の一部を入れてください)</p>';
+}
+function learnHomeInner() {
+  const cont = lnCont(), tab = ST.lt || (cont ? lnTab(cont) : 'b');
+  const cs = LN.chapters.filter(c => lnTab(c) === tab);
+  const tile = ch => { const n = lnItems(ch).length, d = lnDone(ch); return `<button class="ltile ${n && d >= n ? 'done' : ''}" data-ch="${ch.id}"><span class="no">第${lnNo(ch)}章${n && d >= n ? ' ✓' : ''}</span><b>${esc(lnShort(ch))}</b><span class="num muted" style="font-size:12px">${d} / ${n}</span><span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span></button>`; };
+  return `<div class="row"><h2 style="margin:0">学ぶ</h2><span class="sp"></span><span class="muted" style="font-size:13px">過去問で選んだ要点</span></div>
+    ${cont ? `<button class="lcont" data-ch="${cont.id}"><small>${ST.lastch ? '続きから' : 'ここから始める'}</small><b>第${lnNo(cont)}章 ${esc(lnShort(cont))}</b><small class="num">${lnDone(cont)} / ${lnItems(cont).length}</small></button>` : ''}
+    <input class="lsrch" id="lsrch" type="search" placeholder="遺産名で探す(例: ガウディ)" value="${esc(LNQ)}" autocomplete="off">
+    <div id="lres">${learnResults()}</div>
+    <div class="ltabs">${LTABS.map(t => `<button class="ltab ${t[0] === tab ? 'on' : ''}" data-lt="${t[0]}">${t[1]}</button>`).join('')}</div>
+    <div class="lgrid">${cs.map(tile).join('')}</div>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">全39章。★は過去問(2023年3・7・12月)に出た項目です。</p>`;
+}
+function learnHomeHTML() { return LN ? `<div class="card" id="lhome">${learnHomeInner()}</div>` : ''; }
+function bindLearnHome() {
+  const root = $('#lhome'); if (!root) return;
+  const go = b => startLearn(b.dataset.ch, b.dataset.site);
+  root.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => go(b));
+  root.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { ST.lt = b.dataset.lt; save(); root.innerHTML = learnHomeInner(); bindLearnHome(); });
+  const q = $('#lsrch'); if (q) q.oninput = () => { LNQ = q.value; const r = $('#lres'); r.innerHTML = learnResults(); r.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => go(b)); };
+}
+function startLearn(chId, sid) {
   const ch = LN.chapters.find(c => c.id === chId), items = lnItems(ch), ln = ST.ln || {};
   const first = items.findIndex(x => !ln[x.id]);
   const list = [{intro: ch.id}].concat(items.map(x => ({learn: x.id, ch: ch.id})));
-  const pos = (ST.lp || {})[ch.id];
-  S = {title: ch.title, list, i: pos != null && pos < list.length ? pos : first > 0 ? first + 1 : 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set(), mode: 'learn'};
+  const pos = (ST.lp || {})[ch.id], at = sid ? items.findIndex(x => x.id === sid) : -1;
+  ST.lastch = ch.id; save();
+  S = {title: ch.title, list, i: at >= 0 ? at + 1 : pos != null && pos < list.length ? pos : first > 0 ? first + 1 : 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set(), mode: 'learn'};
   $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
 }
 function learnNav(back) {
@@ -720,7 +756,7 @@ function renderHome() {
     </div>`;
   $('#go').onclick = () => startToday(p.left === 0);
   $('#rgo').onclick = () => startRead(RT.left === 0);
-  document.querySelectorAll('#v-home [data-ch]').forEach(b => b.onclick = () => startLearn(b.dataset.ch));
+  bindLearnHome();
   $('#cp').onclick = () => { const d = parse(calM + '-01'); d.setMonth(d.getMonth() - 1); calM = ymd(d).slice(0, 7); renderHome(); };
   $('#cn').onclick = () => { const d = parse(calM + '-01'); d.setMonth(d.getMonth() + 1); calM = ymd(d).slice(0, 7); renderHome(); };
 }
