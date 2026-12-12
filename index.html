@@ -928,7 +928,7 @@ async function unlockData(enc) {
     $('#pwb').onclick = go; $('#pw').onkeydown = e => { if (e.key === 'Enter') go(); };
   });
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); }); }
 
 /* ---------- 読み込み ---------- */
 (async () => {
