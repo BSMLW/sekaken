@@ -197,6 +197,7 @@ s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1
 .ltbl td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:top}
 .ltbl td:first-child{font-weight:700;min-width:5.5em}
 .ltbl .ptag{display:block;margin:2px 0 0}
+.lpts li.lng1{margin:2px 0 8px 10px;padding:7px 11px;font-size:14px;line-height:1.6;border:0;border-radius:10px;background:light-dark(#fff4f2,#22161a)}.lpts li.lng1::before{display:none}.lng1h{display:block;font-size:11.5px;font-weight:700;color:var(--ng);margin-bottom:1px}
 .lng{margin-top:18px;padding:10px 14px 6px;border-radius:14px;background:light-dark(#fff4f2,#22161a)}
 .lng h4{margin:0 0 2px;font-size:13px;color:var(--ng)}
 .lngn{margin:0 0 6px;font-size:12.5px;line-height:1.5;color:var(--mute)}
@@ -507,14 +508,18 @@ function lfmt(t, hide, ng) {
 function lbodyHTML(L, hide) {
   let h = '', ul = [];
   const flush = () => { if (ul.length) { h += `<ul class="lpts">${ul.join('')}</ul>`; ul = []; } };
+  const at = L.ngAt || [], inl = (L.ng || []).map((x, j) => at[j] >= 0 ? j : -1);
+  let k = -1;
   for (const b of (L.body || L.pts || [])) {
-    if (typeof b === 'string') { const r = lfmt(b, hide); ul.push(`<li class="${r.star ? 'past' : ''}">${r.html}</li>`); continue; }
+    k++;
+    if (typeof b === 'string') { const r = lfmt(b, hide); ul.push(`<li class="${r.star ? 'past' : ''}">${r.html}</li>`); (L.ng || []).forEach((x, j) => { if (at[j] === k) ul.push(`<li class="lng1"><span class="lng1h">過去問のウソの選択肢</span>${lfmt(x, hide, true).html}</li>`); }); continue; }
     flush();
     if (b.h) h += `<div class="lsub">${esc(b.h)}</div>`;
     else if (b.t) h += `<div class="ltw"><table class="ltbl"><thead><tr>${b.t[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r => `<tr>${r.map(c => `<td>${lfmt(c, hide).html}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   flush();
-  if (L.ng && L.ng.length) h += `<div class="lng"><h4>過去問に出たウソの選択肢</h4><p class="lngn">この項目で過去問に出た、誤りの選択肢です。→ の右が正しい答え。</p><ul>${L.ng.map(x => `<li>${lfmt(x, hide, true).html}</li>`).join('')}</ul></div>`;
+  const rest = (L.ng || []).filter((x, j) => !(at[j] >= 0));
+  if (rest.length) h += `<div class="lng"><h4>${rest.length < (L.ng || []).length ? 'ほかの' : ''}過去問に出たウソの選択肢</h4><p class="lngn">どの文のことか決められない、誤りの選択肢です。→ の右が正しい答え。</p><ul>${rest.map(x => `<li>${lfmt(x, hide, true).html}</li>`).join('')}</ul></div>`;
   return h;
 }
 const LEGEND = '<div class="lgnd"><span><mark><b>太字の黄色</b></mark> 過去問の正解</span><span><s class="ng">打ち消し</s> 過去問に出たウソの選択肢</span><span><span class="star">★</span>過去問に出た</span></div>';
