@@ -203,6 +203,8 @@ s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1
 .lng ul{margin:0;padding:0;list-style:none}.lng li{padding:6px 0;font-size:14.5px;line-height:1.6;border-top:1px solid light-dark(#f6dcd8,#3a2328)}.lng li:first-child{border-top:0}
 .lgnd{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin-top:8px}
 .intro{font-size:16px;line-height:1.8}.intro p{margin:0 0 10px}
+.lhd{position:sticky;top:0;z-index:2;margin:14px -4px 2px;padding:6px 4px;background:var(--card);font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.04em}
+.lrow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;padding:11px 4px;border-bottom:1px solid var(--line);position:relative}.lrow .no{font-size:12px;font-weight:700;color:var(--mute);min-width:28px}.lrow b{font-size:15px;font-weight:600;line-height:1.35}.lrow .num{font-size:12px}.lrow.done .no,.lrow.done .num{color:var(--ok)}.lrow .bar{position:absolute;left:4px;right:4px;bottom:-1px;height:2px;background:transparent}.lrow .bar i{display:block;height:100%;background:var(--pri)}
 .ltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 10px}.ltab{padding:8px 2px;border-radius:999px;background:var(--card2);font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap;text-align:center}.ltab.on{background:var(--pri);color:light-dark(#fff,#0d1016)}
 .lgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ltile{display:grid;gap:3px;align-content:start;text-align:left;padding:11px 12px;border-radius:14px;background:var(--card2);min-height:92px}.ltile .no{font-size:11px;font-weight:700;color:var(--mute)}.ltile b{font-size:14px;line-height:1.35}.ltile .bar{height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:auto}.ltile .bar i{display:block;height:100%;background:var(--pri)}.ltile.done{background:var(--okbg)}.ltile.done .no{color:var(--ok)}
 .lcont{display:grid;gap:2px;text-align:left;width:100%;padding:13px 14px;border-radius:14px;background:var(--pri);color:light-dark(#fff,#0d1016);margin-top:10px}.lcont small{opacity:.85;font-size:12px}.lcont b{font-size:16px}
@@ -532,16 +534,15 @@ function learnResults() {
   return r.length ? r.map(id => `<button class="lres" data-ch="${own[id].id}" data-site="${id}"><span>${esc(SITE[id].n)}</span><span class="muted">第${lnNo(own[id])}章</span></button>`).join('') : '<p class="muted" style="margin:8px 0 0;font-size:13px">見つかりません(遺産名の一部を入れてください)</p>';
 }
 function learnHomeInner() {
-  const cont = lnCont(), tab = ST.lt || (cont ? lnTab(cont) : 'b');
-  const cs = LN.chapters.filter(c => lnTab(c) === tab);
-  const tile = ch => { const n = lnItems(ch).length, d = lnDone(ch); return `<button class="ltile ${n && d >= n ? 'done' : ''}" data-ch="${ch.id}"><span class="no">第${lnNo(ch)}章${n && d >= n ? ' ✓' : ''}</span><b>${esc(lnShort(ch))}</b><span class="num muted" style="font-size:12px">${d} / ${n}</span><span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span></button>`; };
+  const cont = lnCont();
+  const row = ch => { const n = lnItems(ch).length, d = lnDone(ch), fin = n && d >= n; return `<button class="lrow ${fin ? 'done' : ''}" data-ch="${ch.id}"><span class="no">${lnNo(ch)}</span><b>${esc(lnShort(ch))}</b><span class="num muted">${fin ? '✓' : d + ' / ' + n}</span><span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span></button>`; };
+  const grp = (t, f) => `<div class="lhd">${t}</div>` + LN.chapters.filter(f).map(row).join('');
   return `<div class="row"><h2 style="margin:0">学ぶ</h2><span class="sp"></span><span class="muted" style="font-size:13px">過去問で選んだ要点</span></div>
     ${cont ? `<button class="lcont" data-ch="${cont.id}"><small>${ST.lastch ? '続きから' : 'ここから始める'}</small><b>第${lnNo(cont)}章 ${esc(lnShort(cont))}</b><small class="num">${lnDone(cont)} / ${lnItems(cont).length}</small></button>` : ''}
     <input class="lsrch" id="lsrch" type="search" placeholder="遺産名で探す(例: ガウディ)" value="${esc(LNQ)}" autocomplete="off">
     <div id="lres">${learnResults()}</div>
-    <div class="ltabs">${LTABS.map(t => `<button class="ltab ${t[0] === tab ? 'on' : ''}" data-lt="${t[0]}">${t[1]}</button>`).join('')}</div>
-    <div class="lgrid">${cs.map(tile).join('')}</div>
-    <p class="muted" style="margin:10px 0 0;font-size:13px">全39章。★は過去問(2023年3・7・12月)に出た項目です。</p>`;
+    ${grp('基礎・日本', c => lnNo(c) <= 2)}${grp('文化遺産(第3〜28章)', c => lnNo(c) >= 3 && lnNo(c) <= 28)}${grp('自然遺産(第29〜39章)', c => lnNo(c) >= 29)}
+    <p class="muted" style="margin:10px 0 0;font-size:13px">★は過去問(2023年3・7・12月)に出た項目です。</p>`;
 }
 function learnHomeHTML() { return LN ? `<div class="card" id="lhome">${learnHomeInner()}</div>` : ''; }
 function bindLearnHome() {
