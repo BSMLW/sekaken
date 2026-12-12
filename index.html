@@ -203,6 +203,10 @@ s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1
 .lng ul{margin:0;padding:0;list-style:none}.lng li{padding:6px 0;font-size:14.5px;line-height:1.6;border-top:1px solid light-dark(#f6dcd8,#3a2328)}.lng li:first-child{border-top:0}
 .lgnd{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin-top:8px}
 .intro{font-size:16px;line-height:1.8}.intro p{margin:0 0 10px}
+.wheel{position:relative;height:220px;margin-top:12px}.wsel{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--pri2);pointer-events:none}
+.wlist{position:relative;z-index:1;height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent)}.wlist::-webkit-scrollbar{display:none}
+.wpad{height:88px}.wit{height:44px;display:flex;align-items:center;justify-content:center;gap:8px;scroll-snap-align:center;font-size:17px;white-space:nowrap;padding:0 10px;color:var(--ink);will-change:transform}.wit span{overflow:hidden;text-overflow:ellipsis}.wit i{font-style:normal;font-size:12px;color:var(--mute);font-weight:700}
+.winfo{margin-top:6px;text-align:center}.winfo .t{font-size:13px;color:var(--mute);margin-bottom:10px}.winfo .t b{display:block;font-size:15px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lhd{position:sticky;top:0;z-index:2;margin:14px -4px 2px;padding:6px 4px;background:var(--card);font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.04em}
 .lrow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;padding:11px 4px;border-bottom:1px solid var(--line);position:relative}.lrow .no{font-size:12px;font-weight:700;color:var(--mute);min-width:28px}.lrow b{font-size:15px;font-weight:600;line-height:1.35}.lrow .num{font-size:12px}.lrow.done .no,.lrow.done .num{color:var(--ok)}.lrow .bar{position:absolute;left:4px;right:4px;bottom:-1px;height:2px;background:transparent}.lrow .bar i{display:block;height:100%;background:var(--pri)}
 .ltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 10px}.ltab{padding:8px 2px;border-radius:999px;background:var(--card2);font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap;text-align:center}.ltab.on{background:var(--pri);color:light-dark(#fff,#0d1016)}
@@ -533,24 +537,40 @@ function learnResults() {
   const r = Object.keys(LN.sites).filter(id => SITE[id] && own[id] && SITE[id].n.includes(q)).slice(0, 8);
   return r.length ? r.map(id => `<button class="lres" data-ch="${own[id].id}" data-site="${id}"><span>${esc(SITE[id].n)}</span><span class="muted">第${lnNo(own[id])}章</span></button>`).join('') : '<p class="muted" style="margin:8px 0 0;font-size:13px">見つかりません(遺産名の一部を入れてください)</p>';
 }
+function lnWheelStart() { const c = lnCont(); return Math.max(0, c ? LN.chapters.indexOf(c) : 0); }
 function learnHomeInner() {
-  const cont = lnCont();
-  const row = ch => { const n = lnItems(ch).length, d = lnDone(ch), fin = n && d >= n; return `<button class="lrow ${fin ? 'done' : ''}" data-ch="${ch.id}"><span class="no">${lnNo(ch)}</span><b>${esc(lnShort(ch))}</b><span class="num muted">${fin ? '✓' : d + ' / ' + n}</span><span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span></button>`; };
-  const grp = (t, f) => `<div class="lhd">${t}</div>` + LN.chapters.filter(f).map(row).join('');
-  return `<div class="row"><h2 style="margin:0">学ぶ</h2><span class="sp"></span><span class="muted" style="font-size:13px">過去問で選んだ要点</span></div>
-    ${cont ? `<button class="lcont" data-ch="${cont.id}"><small>${ST.lastch ? '続きから' : 'ここから始める'}</small><b>第${lnNo(cont)}章 ${esc(lnShort(cont))}</b><small class="num">${lnDone(cont)} / ${lnItems(cont).length}</small></button>` : ''}
+  const cs = LN.chapters;
+  return `<div class="row"><h2 style="margin:0">学ぶ</h2><span class="sp"></span><span class="muted" style="font-size:13px">回して章を選ぶ</span></div>
+    <div class="wheel"><div class="wsel"></div><div class="wlist" id="wlist"><div class="wpad"></div>${cs.map((c, i) => `<div class="wit" data-i="${i}"><i>${lnNo(c)}</i><span>${esc(lnShort(c))}</span></div>`).join('')}<div class="wpad"></div></div></div>
+    <div class="winfo"><div class="t" id="winfo"></div><button class="btn pri" id="wgo" style="width:100%">この章を開く</button></div>
     <input class="lsrch" id="lsrch" type="search" placeholder="遺産名で探す(例: ガウディ)" value="${esc(LNQ)}" autocomplete="off">
     <div id="lres">${learnResults()}</div>
-    ${grp('基礎・日本', c => lnNo(c) <= 2)}${grp('文化遺産(第3〜28章)', c => lnNo(c) >= 3 && lnNo(c) <= 28)}${grp('自然遺産(第29〜39章)', c => lnNo(c) >= 29)}
     <p class="muted" style="margin:10px 0 0;font-size:13px">★は過去問(2023年3・7・12月)に出た項目です。</p>`;
 }
 function learnHomeHTML() { return LN ? `<div class="card" id="lhome">${learnHomeInner()}</div>` : ''; }
 function bindLearnHome() {
   const root = $('#lhome'); if (!root) return;
   const go = b => startLearn(b.dataset.ch, b.dataset.site);
-  root.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => go(b));
-  root.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { ST.lt = b.dataset.lt; save(); root.innerHTML = learnHomeInner(); bindLearnHome(); });
   const q = $('#lsrch'); if (q) q.oninput = () => { LNQ = q.value; const r = $('#lres'); r.innerHTML = learnResults(); r.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => go(b)); };
+  root.querySelectorAll('#lres [data-ch]').forEach(b => b.onclick = () => go(b));
+  const wl = $('#wlist'); if (!wl) return;
+  const its = [...wl.querySelectorAll('.wit')], H = 44, grp = n => n <= 2 ? '基礎・日本' : n <= 28 ? '文化遺産' : '自然遺産';
+  let cur = -1, tick = 0;
+  const upd = () => {
+    tick = 0; const pos = wl.scrollTop / H;
+    its.forEach((el, i) => { const d = Math.abs(i - pos); el.style.transform = `scale(${Math.max(.72, 1 - d * .1)})`; el.style.opacity = Math.max(.25, 1 - d * .3); el.style.fontWeight = d < .5 ? 700 : 400; });
+    const i = Math.min(its.length - 1, Math.max(0, Math.round(pos)));
+    if (i !== cur) {
+      cur = i; const ch = LN.chapters[i], n = lnItems(ch).length, d = lnDone(ch);
+      $('#winfo').innerHTML = `<b>第${lnNo(ch)}章 ${esc(lnShort(ch))}</b>${grp(lnNo(ch))}・${d >= n && n ? '読み終えた' : d + ' / ' + n}`;
+      $('#wgo').dataset.ch = ch.id;
+      try { if (navigator.vibrate) navigator.vibrate(5); } catch (e) {}
+    }
+  };
+  wl.onscroll = () => { if (!tick) tick = requestAnimationFrame(upd); };
+  its.forEach((el, i) => el.onclick = () => wl.scrollTo({top: i * H, behavior: 'smooth'}));
+  $('#wgo').onclick = e => startLearn(e.currentTarget.dataset.ch);
+  wl.scrollTop = lnWheelStart() * H; upd();
 }
 function startLearn(chId, sid) {
   const ch = LN.chapters.find(c => c.id === chId), items = lnItems(ch), ln = ST.ln || {};
