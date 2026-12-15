@@ -220,6 +220,23 @@ s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1
 .ox{margin:10px 0 0;padding:0;list-style:none;font-size:14px}.ox li{margin:4px 0;line-height:1.5}.ox b{display:inline-block;width:1.4em}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:40;display:none}
+.ver{text-align:center;font-size:12px;margin:18px 0 8px}
+.tpb{display:inline-block;margin:10px 0 6px;padding:7px 14px;border-radius:999px;background:var(--card2);color:var(--pri);font-weight:700;font-size:13.5px}
+.tp{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;overflow:auto;-webkit-user-select:none;user-select:none}.tp.on{display:block}
+.tpw{max-width:560px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 16px 40px}
+.tph{display:flex;align-items:center;gap:10px;margin-bottom:4px}.tph b{flex:1;font-size:17px}.tph .x{width:40px;height:40px;border-radius:12px;background:var(--card2);font-size:20px}
+.tpn{font-size:13px;line-height:1.55;margin:4px 0 12px}
+.tps{display:grid;gap:8px}.tpr{display:grid;grid-template-columns:minmax(64px,34%) 1fr;gap:8px;align-items:stretch}
+.tpl{background:var(--card);border-radius:12px;padding:10px;font-weight:700;font-size:14px;line-height:1.4;display:flex;align-items:center}
+.tpd{border:2px dashed var(--line);border-radius:12px;padding:6px;min-height:46px;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:13px}
+.tpd.can,.tpd.hov{border-color:var(--pri);background:light-dark(#eef3ff,#18203a)}
+.tpr.ok .tpd{border:2px solid var(--ok)}.tpr.ng .tpd{border:2px solid var(--ng)}
+.tpa{color:var(--ok);font-weight:700;font-size:13px;line-height:1.4}
+.tpp{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:12px;border-radius:14px;background:var(--card);box-shadow:0 -6px 18px #0002;min-height:56px;max-height:38vh;overflow:auto}
+.tpc{-webkit-touch-callout:none;display:inline-block;padding:9px 12px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:13.5px;line-height:1.4;cursor:grab;touch-action:manipulation}
+.tpc.sel{outline:3px solid var(--pri)}.tpc.in{background:light-dark(#fff,#1e2330)}.tpc.dim{opacity:.35}
+.tpc.ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-60%) scale(1.05);box-shadow:0 8px 24px #0004;max-width:70vw}
+.tpb2{display:grid;gap:10px;margin-top:16px}.tpres{text-align:center;font-size:22px;font-weight:800}
 .sheet.on{display:block}
 .sheet .bd{position:absolute;inset:0;background:#0007;animation:fade .2s}
 @keyframes fade{from{opacity:0}}
@@ -255,6 +272,7 @@ s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1
 .tabs .go{color:#fff}.tabs .go span.c{width:46px;height:46px;border-radius:16px;background:var(--pri);display:grid;place-items:center;margin-top:-14px;box-shadow:0 6px 16px color-mix(in srgb,var(--pri) 40%,transparent)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;display:none}
 </style>
+<div class="tp" id="tp"><div class="tpw" id="tpw"></div></div>
 <div class="sheet" id="sheet"><div class="bd" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
 <div class="tabs"><nav id="tabs">
@@ -550,6 +568,85 @@ function lfmt(t, hide, ng) {
   if (hide && ng) x = x.replace(/→ (.+)$/, (_, a) => '→ ' + blank(a));
   return {html: (star ? '<span class="star">★</span>' : '') + x + (tag ? `<span class="ptag">過去問 ${esc(tag)}</span>` : ''), star};
 }
+const TBL = [];
+const tpClean = s => String(s).replace(/〔[^〕]*〕\s*$/, '').replace(/==|~~|\*\*/g, '').replace(/^★/, '').trim();
+let TP = null;
+function openTP(ti) {
+  const t = TBL[ti], rows = t.slice(1).map(r => ({l: tpClean(r[0]), a: tpClean(r[1])}));
+  const cards = shuffle(rows.map((r, i) => ({i, a: r.a})));
+  TP = {t, rows, cards, put: rows.map(() => null), sel: null, done: false};
+  $('#tp').classList.add('on'); document.body.style.overflow = 'hidden'; drawTP();
+}
+function closeTP() { $('#tp').classList.remove('on'); if (!$('#study').classList.contains('on')) document.body.style.overflow = ''; TP = null; }
+function drawTP() {
+  const P = TP, used = new Set(P.put.filter(x => x !== null));
+  const head = P.t[0];
+  $('#tpw').innerHTML = `<div class="tph"><button class="x" id="tpx" aria-label="閉じる">×</button><b>表で練習</b><span class="muted num">${P.put.filter(x => x !== null).length} / ${P.rows.length}</span></div>
+    <p class="muted tpn">${P.done ? '赤い行は正しい答えを下に出しています。' : `「${esc(tpClean(head[1]))}」のカードを、合う「${esc(tpClean(head[0]))}」の欄へ。長押しして動かすか、カードを押してから欄を押します。置いたカードを押すと戻ります。`}</p>
+    <div class="tps">${P.rows.map((r, i) => { const c = P.put[i], ok = P.done && c !== null && P.cards[c].a === r.a; return `<div class="tpr${P.done ? (ok ? ' ok' : ' ng') : ''}"><div class="tpl">${esc(r.l)}</div><div class="tpd${P.sel !== null && c === null ? ' can' : ''}" data-slot="${i}">${c !== null ? `<span class="tpc in" data-c="${c}">${esc(P.cards[c].a)}</span>` : '<span class="muted">ここへ</span>'}${P.done && !ok ? `<div class="tpa">${esc(r.a)}</div>` : ''}</div></div>`; }).join('')}</div>
+    ${P.done ? '' : `<div class="tpp">${P.cards.map((c, k) => used.has(k) ? '' : `<span class="tpc${P.sel === k ? ' sel' : ''}" data-c="${k}">${esc(c.a)}</span>`).join('')}</div>`}
+    <div class="tpb2">${P.done ? `<div class="tpres num">${P.rows.filter((r, i) => P.put[i] !== null && P.cards[P.put[i]].a === r.a).length} / ${P.rows.length} 正解</div><button class="btn" id="tpre">もう一度</button><button class="btn sec" id="tpc2">閉じる</button>` : `<button class="btn" id="tpok" ${used.size < P.rows.length ? 'disabled' : ''}>答え合わせ</button>`}</div>`;
+  $('#tpx').onclick = closeTP;
+  if (P.done) { $('#tpre').onclick = () => openTP(TBL.indexOf(P.t)); $('#tpc2').onclick = closeTP; return; }
+  $('#tpok').onclick = () => { P.done = true; drawTP(); };
+}
+function tpPlace(k, slot) {
+  const P = TP; if (!P || P.done) return;
+  const from = P.put.indexOf(k); if (from >= 0) P.put[from] = null;
+  if (slot !== null) { if (P.put[slot] !== null && from >= 0) P.put[from] = P.put[slot]; P.put[slot] = k; }
+  P.sel = null; drawTP();
+}
+(function bindTP() {
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.tpb'); if (b) { openTP(+b.dataset.ti); return; }
+    if (!TP || TP.done || TP.drag) return;
+    const c = e.target.closest('#tp .tpc'), s = e.target.closest('#tp .tpd');
+    if (c && c.classList.contains('in')) { tpPlace(+c.dataset.c, null); return; }
+    if (c) { TP.sel = TP.sel === +c.dataset.c ? null : +c.dataset.c; drawTP(); return; }
+    if (s && TP.sel !== null) tpPlace(TP.sel, +s.dataset.slot);
+  });
+  let tm = null, st = null, gh = null;
+  const end = () => { clearTimeout(tm); tm = null; if (gh) { gh.remove(); gh = null; } $('#tp').querySelectorAll('.tpd.hov').forEach(x => x.classList.remove('hov')); };
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
+    const c = e.target.closest('#tp .tpc'); if (!c || !TP || TP.done) return;
+    st = {x: e.clientX, y: e.clientY, k: +c.dataset.c, el: c};
+    tm = setTimeout(() => { if (!st) return; TP.drag = true; gh = c.cloneNode(true); gh.classList.add('ghost'); document.body.appendChild(gh); gh.style.left = st.x + 'px'; gh.style.top = st.y + 'px'; c.classList.add('dim'); if (navigator.vibrate) navigator.vibrate(10); }, 220);
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || !st) return;
+    if (!gh) { if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8) { clearTimeout(tm); st = null; } return; }
+    gh.style.left = e.clientX + 'px'; gh.style.top = e.clientY + 'px';
+    const el = document.elementFromPoint(e.clientX, e.clientY), s = el && el.closest('#tp .tpd');
+    $('#tp').querySelectorAll('.tpd.hov').forEach(x => x !== s && x.classList.remove('hov')); if (s) s.classList.add('hov');
+  });
+  const mv = (x, y) => { const tp = $('#tp'); const pl = tp.querySelector('.tpp'), pb = pl ? pl.getBoundingClientRect().top : innerHeight; if (y < 90) tp.scrollTop -= 12; else if (y > pb - 50 && y < pb) tp.scrollTop += 12; gh.style.left = x + 'px'; gh.style.top = y + 'px'; const el = document.elementFromPoint(x, y), s = el && el.closest('#tp .tpd'); $('#tp').querySelectorAll('.tpd.hov').forEach(z => z !== s && z.classList.remove('hov')); if (s) s.classList.add('hov'); };
+  const drop = (x, y, k) => { const el = document.elementFromPoint(x, y), s = el && el.closest('#tp .tpd'), pool = el && el.closest('#tp .tpp'); end(); setTimeout(() => { if (TP) TP.drag = false; }, 400); if (s) tpPlace(k, +s.dataset.slot); else if (pool) tpPlace(k, null); else drawTP(); };
+  document.addEventListener('touchstart', e => {
+    const c = e.target.closest('#tp .tpc'); if (!c || !TP || TP.done || e.touches.length > 1) return;
+    const t = e.touches[0]; st = {x: t.clientX, y: t.clientY, k: +c.dataset.c, el: c};
+    tm = setTimeout(() => { if (!st) return; TP.drag = true; gh = c.cloneNode(true); gh.classList.add('ghost'); document.body.appendChild(gh); mv(st.x, st.y); c.classList.add('dim'); if (navigator.vibrate) navigator.vibrate(10); }, 220);
+  }, {passive: true});
+  document.addEventListener('touchmove', e => {
+    if (!st) return; const t = e.touches[0];
+    if (gh) { e.preventDefault(); mv(t.clientX, t.clientY); return; }
+    if (Math.hypot(t.clientX - st.x, t.clientY - st.y) > 8) { clearTimeout(tm); st = null; }
+  }, {passive: false});
+  document.addEventListener('touchend', e => {
+    if (!st) return; const k = st.k; st = null;
+    if (gh) { e.preventDefault(); const t = e.changedTouches[0]; drop(t.clientX, t.clientY, k); } else end();
+  }, {passive: false});
+  document.addEventListener('touchcancel', () => { if (!st) return; st = null; end(); if (TP) { TP.drag = false; drawTP(); } });
+  const up = e => {
+    if (e.pointerType === 'touch' || !st) return; const k = st.k, was = !!gh; st = null;
+    if (was) {
+      const el = document.elementFromPoint(e.clientX, e.clientY), s = el && el.closest('#tp .tpd'), pool = el && el.closest('#tp .tpp');
+      end(); setTimeout(() => { if (TP) TP.drag = false; }, 50);
+      if (s) tpPlace(k, +s.dataset.slot); else if (pool) tpPlace(k, null); else drawTP();
+    } else end();
+  };
+  document.addEventListener('pointerup', up); document.addEventListener('pointercancel', e => { if (e.pointerType === 'touch') return; st = null; end(); if (TP) { TP.drag = false; drawTP(); } });
+})();
 function lbodyHTML(L, hide) {
   let h = '', ul = [];
   const flush = () => { if (ul.length) { h += `<ul class="lpts">${ul.join('')}</ul>`; ul = []; } };
@@ -560,7 +657,7 @@ function lbodyHTML(L, hide) {
     if (typeof b === 'string') { const r = lfmt(b, hide); ul.push(`<li class="${r.star ? 'past' : ''}">${r.html}</li>`); (L.ng || []).forEach((x, j) => { if (at[j] === k) ul.push(`<li class="lng1"><span class="lng1h">過去問のウソの選択肢</span>${lfmt(x, hide, true).html}</li>`); }); continue; }
     flush();
     if (b.h) h += `<div class="lsub">${esc(b.h)}</div>`;
-    else if (b.t) h += `<div class="ltw"><table class="ltbl"><thead><tr>${b.t[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r => `<tr>${r.map(c => `<td>${lfmt(c, hide).html}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    else if (b.t) h += (hide ? '' : `<button class="tpb" data-ti="${TBL.push(b.t) - 1}">表で練習</button>`) + `<div class="ltw"><table class="ltbl"><thead><tr>${b.t[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r => `<tr>${r.map(c => `<td>${lfmt(c, hide).html}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   flush();
   const rest = (L.ng || []).filter((x, j) => !(at[j] >= 0));
@@ -662,7 +759,7 @@ function showLearn(cur) {
   } else {
     const s = SITE[cur.learn], L = LN.sites[s.id];
     $('#sw').innerHTML = `${shead()}<div class="rcard"><div class="f-${s.f}" style="position:relative">${ph(s, 'ph')}</div>${credit(s)}<div class="rb">
-      <div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip fchip f-${s.f}">${FNAME[s.f]}</span><span class="chip">${esc(s.ty)}遺産${s.sub ? '・' + esc(s.sub) : ''}</span>${s.danger ? '<span class="chip dg">危機遺産</span>' : ''}</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip fchip f-${s.f}">${FNAME[s.f]}</span><span class="chip">${esc(s.ty)}遺産${s.sub ? '・' + esc(s.sub) : ''}</span>${s.danger ? (s.danger.includes('脱') ? '<span class="chip">危機遺産を脱した</span>' : '<span class="chip dg">危機遺産</span>') : ''}</div>
       <h2>${esc(s.n)}</h2><div class="muted">${esc(s.loc)}・<span class="num">${esc(s.yr)}</span>年登録</div>
       <div class="hook">${esc(L.lead)}</div>${lbodyHTML(L)}${fullHTML(s)}
       ${s.cr.length ? `<div class="rsec"><h3>登録基準</h3>${s.cr.map(c => `<div class="crow"><b>(${c})</b><span>${CRM[c]}</span></div>`).join('')}</div>` : ''}
@@ -759,7 +856,7 @@ function openSite(sid) {
   const facts = s.facts.map(f => `<li>${esc(plain(f.replace(/^マーカー[::]\s*/, '')))}</li>`).join('');
   openSheet(`<div class="dhero f-${s.f}" style="position:relative">${ph(s, 'ph')}<div class="cap"><span class="chip" style="background:#0005;color:#fff">${esc(s.ty)}遺産${s.sub ? '・' + esc(s.sub) : ''}</span><b>${esc(s.n)}</b></div></div>${credit(s)}
     <div class="dbody">
-      <div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip fchip f-${s.f}">${FNAME[s.f]}</span><span class="chip"><i class="dot ${cls}" style="display:inline-block;width:8px;height:8px;margin-right:2px"></i>${lab}</span>${s.past.map(p => `<span class="chip past">${esc(p)}</span>`).join('')}${s.danger ? `<span class="chip dg">危機遺産 ${esc(s.danger)}</span>` : ''}</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip fchip f-${s.f}">${FNAME[s.f]}</span><span class="chip"><i class="dot ${cls}" style="display:inline-block;width:8px;height:8px;margin-right:2px"></i>${lab}</span>${s.past.map(p => `<span class="chip past">${esc(p)}</span>`).join('')}${s.danger ? (s.danger.includes('脱') ? `<span class="chip">危機遺産 ${esc(s.danger)}</span>` : `<span class="chip dg">危機遺産 ${esc(s.danger)}</span>`) : ''}</div>
       <dl class="kv"><dt>保有国</dt><dd>${esc(s.loc)}</dd><dt>登録年</dt><dd class="num">${esc(s.yr)}</dd><dt>テキスト</dt><dd>${s.new ? 'テキスト外(' + esc(s.yr) + '年登録)・学ぶでは第2章の最後' : '第' + s.chap + '章 ' + esc(D.chapters[s.chap] || '') + '・p.' + esc(s.pg)}</dd></dl>
       ${s.cr.length ? `<div class="crit">${s.cr.map(r => `<span><b>(${r})</b> ${CRM[r]}</span>`).join('')}</div>` : ''}
       <ul class="facts">${facts}</ul>
@@ -832,6 +929,7 @@ function renderHome() {
       <div class="legend"><span><i style="background:var(--pri)"></i>20問以上</span><span><i style="background:color-mix(in srgb,var(--pri) 25%,var(--card2))"></i>少し</span><span><i style="background:repeating-linear-gradient(45deg,var(--card2) 0 3px,var(--line) 3px 5px)"></i>旅行(連続は途切れない)</span><span><i style="background:var(--ng)"></i>試験日</span></div>
     </div>`;
   $('#go').onclick = () => startToday(p.left === 0);
+  $('#v-home').insertAdjacentHTML('beforeend', `<div class="ver muted">版 ${esc((D.ver || {}).v || '')}</div>`);
   $('#rgo').onclick = () => startRead(RT.left === 0);
   $('#mgo').onclick = () => startMock();
   bindLearnHome();
@@ -949,7 +1047,8 @@ function renderRec() {
     <div class="card"><h2>データの控え</h2><p class="muted" style="margin:0 0 8px">保存は自動です(${esc(SYNC[1])})。念のための控えを写したり、戻したりできます。</p>
       <div class="set"><button id="cpy">控えをコピー</button><button id="imp">控えから戻す</button></div>
       <textarea id="bk" hidden placeholder="控えを貼り付けて「戻す」を押す"></textarea><button class="btn sm sec" id="doimp" hidden style="margin-top:8px">戻す</button></div>
-    <p class="muted" style="text-align:center">教材: 公式テキスト第5版第2刷(2024年8月時点)と過去問3回分(2023年)。時事とテキスト外の遺産(佐渡島の金山・飛鳥・藤原の宮都)は、世界遺産検定の2025・2026年の資料と国・自治体の資料から(2026年12月14日に確認)。</p>`;
+    <div class="card"><h2>この版</h2><p style="margin:0;font-weight:700" class="num">版 ${esc((D.ver || {}).v || '')}</p><ul class="facts">${((D.ver || {}).notes || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <p class="muted" style="text-align:center">教材: 公式テキスト第5版第2刷(2024年8月時点)と過去問3回分(2023年)。時事とテキスト外の遺産(佐渡島の金山・飛鳥・藤原の宮都)は、世界遺産検定の2025・2026年の資料と国・自治体の資料から(2026年12月15日に確認)。</p>`;
   $('#v-rec').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { ST.set.n = +b.dataset.n; save(); renderRec(); });
   bindRows($('#v-rec'));
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(ST)); toast('コピーしました'); } catch (e) { const t = $('#bk'); t.hidden = false; t.value = JSON.stringify(ST); t.select(); toast('下の文字を全部コピーしてください'); } };
