@@ -233,6 +233,14 @@ s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1
 .dhero .cap{position:absolute;left:16px;right:16px;bottom:14px;text-shadow:0 1px 8px #0008}
 .dhero .cap b{font-size:22px;line-height:1.3;display:block}
 .dbody{padding:14px 16px}
+.lfull{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.lfull summary{font-weight:700;font-size:14.5px;cursor:pointer;color:var(--pri)}
+.lfull p{margin:6px 0 0;font-size:12.5px;color:var(--mute)}
+.newl summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700}
+.newl table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}.newl td{padding:7px 4px;border-top:1px solid var(--line);vertical-align:top}.newl td:last-child{white-space:nowrap;color:var(--mute)}
+.newl h3{font-size:14px;margin:14px 0 0}
+.mres td{padding:6px 4px;border-top:1px solid var(--line)}.mres{width:100%;border-collapse:collapse;font-size:14px}
+.mwr{text-align:left;margin-top:14px}.mwr li{margin:10px 0;line-height:1.55;font-size:14px}
 .facts{margin:6px 0 0;padding-left:1.2em}.facts li{margin:6px 0;line-height:1.6}
 .facts li.mk{list-style:none;margin-left:-1.2em;background:light-dark(#fff6c7,#3a3410);border-radius:10px;padding:6px 10px;font-size:14px}
 .crit{display:flex;flex-wrap:wrap;gap:6px}
@@ -277,7 +285,7 @@ const CRM = {i:'人類の創造的資質を示す傑作',ii:'文化の交流を�
 const isRest = d => REST.some(([a,b]) => d >= a && d <= b);
 let D, ITEM = {}, SITE = {}, Q;
 let ST = {v:1, st:{}, days:{}, set:{n:20}, u:0};
-const LS = 'wh2-state-v1';
+const LS = 'wh2-prod-v1';
 try { const j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j && j.st) ST = Object.assign(ST, j); } catch (e) {}
 
 /* ---------- 保存(Claude の保存機能+この端末) ---------- */
@@ -369,6 +377,41 @@ function startSession(items, title) {
   S = {title, list: items.map(it => ({id: it.id})), i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
   $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
 }
+const MOCKN = {'基礎': 12, '日本': 15, '文化': 21, '自然': 6, 'その他': 6}, MOCKSEC = 3600;
+function startMock() {
+  const list = [];
+  for (const f of FIELDS) {
+    const pool = D.items.filter(it => it.f === f).map(it => ({it, w: it.w * (it.past.length ? 1.5 : 1)}));
+    for (let n = 0; n < MOCKN[f] && pool.length; n++) {
+      let t = pool.reduce((a, x) => a + x.w, 0), r = Math.random() * t, k = 0;
+      while (k < pool.length - 1 && (r -= pool[k].w) > 0) k++;
+      const it = pool[k].it; pool.splice(k, 1);
+      list.push({id: it.id, qi: it.qs[Math.floor(Math.random() * it.qs.length)], f});
+    }
+  }
+  shuffle(list);
+  S = {title: '模試', mock: true, list, i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
+  $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
+}
+function mockResult(quit) {
+  const done = S.list.filter(x => x.done), byF = {};
+  for (const f of FIELDS) { const xs = S.list.filter(x => x.f === f); byF[f] = {n: xs.length, c: xs.filter(x => x.good).length}; }
+  const score = FIELDS.reduce((a, f) => a + D.pts[f] * (byF[f].n ? byF[f].c / byF[f].n : 0), 0);
+  const sec = Math.min(MOCKSEC, Math.round((Date.now() - S.t0) / 1000));
+  ST.mock = (ST.mock || []).concat({d: today(), s: +score.toFixed(1), n: done.length}).slice(-20); save();
+  const wrong = S.list.filter(x => !x.good);
+  $('#sw').innerHTML = `<div class="done">
+      <div class="muted">模試${quit ? '(途中でやめた・解いていない問題は0点)' : ''}</div>
+      <div class="big num" style="margin-top:10px">${score.toFixed(0)}<span style="font-size:28px;color:var(--mute)"> / 100点</span></div>
+      <div style="font-weight:700;color:${score >= 60 ? 'var(--ok)' : 'var(--ng)'}">${score >= 60 ? '合格ライン(60点)を超えています' : '合格ライン(60点)まで あと ' + (60 - score).toFixed(0) + '点'}</div>
+      <div class="muted">${S.ok} / ${S.list.length}問 正解 ・ ${Math.floor(sec / 60)}分${sec % 60}秒</div>
+      <div class="card" style="text-align:left;margin-top:18px"><table class="mres"><tbody>${FIELDS.map(f => `<tr><td>${FNAME[f]}</td><td class="num">${byF[f].c} / ${byF[f].n}問</td><td class="num">${(D.pts[f] * (byF[f].n ? byF[f].c / byF[f].n : 0)).toFixed(1)} / ${D.pts[f]}点</td></tr>`).join('')}</tbody></table>
+        <p class="muted" style="margin:8px 0 0;font-size:12.5px">点数は配点(基礎20・日本25・文化35・自然10・時事10)を分野の正答率で割り振った目安です。本番の1問ごとの配点とは違います。</p></div>
+      ${wrong.length ? `<details class="card mwr"><summary style="font-weight:700;cursor:pointer">間違えた・解いていない問題(${wrong.length}問)</summary><ol>${wrong.map(x => { const q = Q[x.qi]; return `<li>${esc(q.q)}<br><b style="color:var(--ok)">${esc(q.a[0])}</b>${x.done && x.k >= 0 ? `<span class="muted">(選んだ答え: ${esc(q.a[x.k])})</span>` : ''}${q.e ? `<br><span class="muted">${esc(q.e)}</span>` : ''}</li>`; }).join('')}</ol></details>` : ''}
+      <div style="display:grid;gap:10px;margin-top:16px"><button class="btn sec" id="home">ホームに戻る</button></div></div>`;
+  $('#home').onclick = closeStudy;
+  window.scrollTo(0, 0); $('#study').scrollTop = 0;
+}
 function startToday(extra) {
   const p = plan();
   let nRev = p.rev, nNew = p.nw;
@@ -407,7 +450,7 @@ function showQ() {
   tick(); window.scrollTo(0, 0); $('#study').scrollTop = 0;
 }
 let clockT;
-function tick() { clearInterval(clockT); const f = () => { const s = Math.floor((Date.now() - S.t0) / 1000), el = $('#clock'); if (el) el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }; f(); clockT = setInterval(f, 1000); }
+function tick() { clearInterval(clockT); const f = () => { let s = Math.floor((Date.now() - S.t0) / 1000); if (S.mock) { s = MOCKSEC - s; if (s <= 0) { clearInterval(clockT); finish(); return; } } const el = $('#clock'); if (el) el.textContent = (S.mock ? '残り ' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }; f(); clockT = setInterval(f, 1000); }
 function grade(id, good) {
   const t = today(), s = ST.st[id] || {b: 0, d: t, n: 0, c: 0, w: 0, k: 0};
   const first = !ST.st[id];
@@ -443,6 +486,7 @@ function answer(k) {
   const cur = S.list[S.i], it = ITEM[cur.id], q = Q[cur.qi];
   const good = k === 0;
   if (cur.done) return; cur.done = true;
+  if (S.mock) { cur.k = k; cur.good = good; if (good) S.ok++; else S.ng++; grade(it.id, good); S.i++; showQ(); return; }
   $('#sw').querySelectorAll('.opt').forEach(b => { b.disabled = true; const kk = +b.dataset.k; if (kk === 0) b.classList.add('ok'); else if (kk === k) b.classList.add('ng'); });
   $('#idk').hidden = true;
   if (good) S.ok++; else S.ng++;
@@ -468,6 +512,7 @@ function answer(k) {
 function keyFact(s) { return s.facts.find(f => f.includes('**')) || s.facts[0] || ''; }
 function finish(quit) {
   clearInterval(clockT);
+  if (S.mock) { const sec = Math.min(MOCKSEC, Math.round((Date.now() - S.t0) / 1000)), t = today(); if (ST.days[t]) { ST.days[t].s = (ST.days[t].s || 0) + sec; save(); } if (!S.list.some(x => x.done)) { closeStudy(); return; } return mockResult(quit || S.i < S.list.length); }
   const sec = Math.round((Date.now() - S.t0) / 1000), t = today();
   if (ST.days[t]) { ST.days[t].s = (ST.days[t].s || 0) + sec; save(); }
   const total = S.ok + S.ng, after = predict().total;
@@ -603,6 +648,7 @@ function bindLearnNav() {
   window.scrollTo(0, 0); $('#study').scrollTop = 0;
 }
 function shead() { return `<div class="shead"><button class="btn sm sec" id="quit" aria-label="やめる">✕</button><div class="prog"><b style="width:${S.i / S.list.length * 100}%"></b></div><span class="num muted">${S.i + 1} / ${S.list.length}</span></div>`; }
+const fullHTML = s => { const L = LN.sites[s.id]; if (!L || !L.full) return ''; return `<details class="lfull"><summary>${s.new ? '公的資料の要点を全部見る' : 'テキストの要点を全部見る'}</summary><p>${s.new ? 'テキスト外の遺産です。国・自治体などの資料から書き起こしました。' : '学習データ(テキストの書き起こし)の全文です。上の要点で省いた数字や構成資産もここにあります。'}</p><ul class="facts">${s.facts.map(f => `<li>${esc(plain(f.replace(/^マーカー[::]\s*/, '')))}</li>`).join('')}</ul></details>`; };
 function showLearn(cur) {
   const ch = LN.chapters.find(c => c.id === (cur.intro || cur.ch));
   if (cur.intro) {
@@ -618,7 +664,7 @@ function showLearn(cur) {
     $('#sw').innerHTML = `${shead()}<div class="rcard"><div class="f-${s.f}" style="position:relative">${ph(s, 'ph')}</div>${credit(s)}<div class="rb">
       <div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip fchip f-${s.f}">${FNAME[s.f]}</span><span class="chip">${esc(s.ty)}遺産${s.sub ? '・' + esc(s.sub) : ''}</span>${s.danger ? '<span class="chip dg">危機遺産</span>' : ''}</div>
       <h2>${esc(s.n)}</h2><div class="muted">${esc(s.loc)}・<span class="num">${esc(s.yr)}</span>年登録</div>
-      <div class="hook">${esc(L.lead)}</div>${lbodyHTML(L)}
+      <div class="hook">${esc(L.lead)}</div>${lbodyHTML(L)}${fullHTML(s)}
       ${s.cr.length ? `<div class="rsec"><h3>登録基準</h3>${s.cr.map(c => `<div class="crow"><b>(${c})</b><span>${CRM[c]}</span></div>`).join('')}</div>` : ''}
       ${learnNav(true)}</div></div>`;
   }
@@ -714,7 +760,7 @@ function openSite(sid) {
   openSheet(`<div class="dhero f-${s.f}" style="position:relative">${ph(s, 'ph')}<div class="cap"><span class="chip" style="background:#0005;color:#fff">${esc(s.ty)}遺産${s.sub ? '・' + esc(s.sub) : ''}</span><b>${esc(s.n)}</b></div></div>${credit(s)}
     <div class="dbody">
       <div class="row" style="flex-wrap:wrap;gap:6px"><span class="chip fchip f-${s.f}">${FNAME[s.f]}</span><span class="chip"><i class="dot ${cls}" style="display:inline-block;width:8px;height:8px;margin-right:2px"></i>${lab}</span>${s.past.map(p => `<span class="chip past">${esc(p)}</span>`).join('')}${s.danger ? `<span class="chip dg">危機遺産 ${esc(s.danger)}</span>` : ''}</div>
-      <dl class="kv"><dt>保有国</dt><dd>${esc(s.loc)}</dd><dt>登録年</dt><dd class="num">${esc(s.yr)}</dd><dt>テキスト</dt><dd>第${s.chap}章 ${esc(D.chapters[s.chap] || '')}・p.${esc(s.pg)}</dd></dl>
+      <dl class="kv"><dt>保有国</dt><dd>${esc(s.loc)}</dd><dt>登録年</dt><dd class="num">${esc(s.yr)}</dd><dt>テキスト</dt><dd>${s.new ? 'テキスト外(' + esc(s.yr) + '年登録)・学ぶでは第2章の最後' : '第' + s.chap + '章 ' + esc(D.chapters[s.chap] || '') + '・p.' + esc(s.pg)}</dd></dl>
       ${s.cr.length ? `<div class="crit">${s.cr.map(r => `<span><b>(${r})</b> ${CRM[r]}</span>`).join('')}</div>` : ''}
       <ul class="facts">${facts}</ul>
       <button class="btn pri" id="prac" style="margin-top:16px">この遺産を練習する(${it.qs.length}問)</button>
@@ -774,6 +820,11 @@ function renderHome() {
       <button class="btn pri" id="go">${p.left ? (p.done ? '続きから解く' : 'はじめる') : 'もう少し解く(10問)'}</button>
       ${introduced(['基礎','日本']) < .85 ? '<p class="muted" style="margin:10px 0 0">いまは基礎知識と日本の遺産を先に固める時期です。新しい問題はこの2分野から多めに出ます。</p>' : ''}
     </div>
+    <div class="card today">
+      <div class="row"><h2 style="margin:0">模試</h2><span class="sp"></span><span class="num muted">${(ST.mock || []).length ? '前回 ' + ST.mock[ST.mock.length - 1].s.toFixed(0) + '点' : ''}</span></div>
+      <p class="muted" style="margin:6px 0 10px">本番と同じ60問・60分。答え合わせは最後にまとめて出ます。分野ごとの問題数は配点に合わせています。</p>
+      <button class="btn sec" id="mgo">模試をはじめる</button>
+    </div>
     <div class="card">
       <div class="row"><h2 style="margin:0;white-space:nowrap">学習カレンダー</h2><span class="sp"></span><button class="btn sm sec" id="cp" aria-label="前の月" style="padding:6px 12px">‹</button><b class="num" style="white-space:nowrap;font-size:15px;text-align:center">${calM ? calM.replace('-', '年') + '月' : ''}</b><button class="btn sm sec" id="cn" aria-label="次の月" style="padding:6px 12px">›</button></div>
       <div class="streak" style="margin-top:10px"><div><b class="num">${st}</b><span class="muted">日連続</span></div><div><b class="num">${Object.values(ST.days).filter(d => d.n).length}</b><span class="muted">勉強した日</span></div><div><b class="num">${tot}</b><span class="muted">解いた問題</span></div></div>
@@ -782,6 +833,7 @@ function renderHome() {
     </div>`;
   $('#go').onclick = () => startToday(p.left === 0);
   $('#rgo').onclick = () => startRead(RT.left === 0);
+  $('#mgo').onclick = () => startMock();
   bindLearnHome();
   $('#cp').onclick = () => { const d = parse(calM + '-01'); d.setMonth(d.getMonth() - 1); calM = ymd(d).slice(0, 7); renderHome(); };
   $('#cn').onclick = () => { const d = parse(calM + '-01'); d.setMonth(d.getMonth() + 1); calM = ymd(d).slice(0, 7); renderHome(); };
@@ -849,13 +901,18 @@ function bindRows(root) { root.querySelectorAll('[data-sid]').forEach(b => b.onc
 /* ---------- 図鑑 ---------- */
 let libF = 'all', libQ = '', openCh = new Set();
 function ring(p, col) { const r = 17, c = 2 * Math.PI * r; return `<svg class="ring" viewBox="0 0 42 42"><circle cx="21" cy="21" r="${r}" fill="none" stroke="var(--card2)" stroke-width="5"/><circle cx="21" cy="21" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 21 21)" stroke-linecap="round"/><text x="21" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)" font-family="Outfit">${Math.round(p * 100)}</text></svg>`; }
+function newListHTML() {
+  const N = D.newsites; if (!N) return '';
+  const tbl = y => `<h3>${y}年(${N.list.filter(x => x.y === y).length}件)</h3><table><tbody>${N.list.filter(x => x.y === y).map(x => `<tr><td>${esc(x.n)}</td><td>${esc(x.c)}</td><td>${esc(x.ty)}</td></tr>`).join('')}</tbody></table>`;
+  return `<details class="card newl"><summary><span>2025・2026年に登録された遺産</span><span class="sp"></span><span class="muted num">${N.list.length}件</span></summary><p class="muted" style="margin:8px 0 0;font-size:13px">${esc(N.note)}</p>${tbl(2026)}${tbl(2025)}</details>`;
+}
 function renderLib() {
   const segs = [['all', 'すべて'], ['日本', '日本'], ['文化', '文化'], ['自然', '自然・複合'], ['past', '過去問に出た'], ['bad', '要復習']];
   $('#v-lib').innerHTML = `
-    <div class="top"><div><h1>図鑑</h1><div class="sub">テキストの${D.sites.length}件。押すと要点と登録基準が見られます</div></div></div>
+    <div class="top"><div><h1>図鑑</h1><div class="sub">テキストの${D.sites.filter(s => !s.new).length}件と、テキスト外の日本の遺産${D.sites.filter(s => s.new).length}件。押すと要点と登録基準が見られます</div></div></div>
     <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="遺産名・国名で探す" value="${esc(libQ)}" autocomplete="off"></label>
     <div class="seg">${segs.map(([k, l]) => `<button data-f="${k}" aria-pressed="${libF === k}">${l}</button>`).join('')}</div>
-    <div id="chaps"></div>`;
+    <div id="chaps"></div>${newListHTML()}`;
   $('#q').oninput = e => { libQ = e.target.value; drawChaps(); };
   $('#v-lib').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { libF = b.dataset.f; renderLib(); });
   drawChaps();
@@ -892,7 +949,7 @@ function renderRec() {
     <div class="card"><h2>データの控え</h2><p class="muted" style="margin:0 0 8px">保存は自動です(${esc(SYNC[1])})。念のための控えを写したり、戻したりできます。</p>
       <div class="set"><button id="cpy">控えをコピー</button><button id="imp">控えから戻す</button></div>
       <textarea id="bk" hidden placeholder="控えを貼り付けて「戻す」を押す"></textarea><button class="btn sm sec" id="doimp" hidden style="margin-top:8px">戻す</button></div>
-    <p class="muted" style="text-align:center">教材: 公式テキスト第5版第2刷(2024年8月時点)と過去問3回分(2023年)。時事は世界遺産検定の2025・2026年の資料から。</p>`;
+    <p class="muted" style="text-align:center">教材: 公式テキスト第5版第2刷(2024年8月時点)と過去問3回分(2023年)。時事とテキスト外の遺産(佐渡島の金山・飛鳥・藤原の宮都)は、世界遺産検定の2025・2026年の資料と国・自治体の資料から(2026年12月14日に確認)。</p>`;
   $('#v-rec').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { ST.set.n = +b.dataset.n; save(); renderRec(); });
   bindRows($('#v-rec'));
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(ST)); toast('コピーしました'); } catch (e) { const t = $('#bk'); t.hidden = false; t.value = JSON.stringify(ST); t.select(); toast('下の文字を全部コピーしてください'); } };
