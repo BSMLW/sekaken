@@ -184,7 +184,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;border-
 mark{background:light-dark(#ffe866,#6b5a00);color:inherit;padding:1px 3px;border-radius:4px}
 mark b{font-weight:900}
 s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--ng) 75%,transparent)}
-.star{color:#d89a00;font-weight:900;margin-right:3px}
+.star{color:#d89a00;font-weight:900;margin-right:3px}.star.s1{color:#8a8f9c}
 .ptag{display:inline-block;font-size:11.5px;color:var(--mute);margin-left:6px;white-space:nowrap}
 .lpts{margin:0;padding:0;list-style:none}.lpts li{position:relative;margin:0;padding:9px 0 9px 16px;line-height:1.7;font-size:16px;border-bottom:1px solid var(--line)}
 .lpts li:last-child{border-bottom:0}
@@ -557,7 +557,8 @@ function closeStudy() { $('#study').classList.remove('on'); document.body.style.
 
 /* ---------- 学ぶ(過去問で取捨選択した要点) ---------- */
 let LN = null;
-function lfmt(t, hide, ng) {
+const pastN = s => /3回とも/.test(s) ? 3 : (String(s).match(/\d+月/g) || []).length;
+function lfmt(t, hide, ng, rowN) {
   let star = false; t = String(t);
   if (t.startsWith('★')) { star = true; t = t.slice(1); }
   let tag = ''; const m = t.match(/〔([^〕]+)〕\s*$/); if (m) { tag = m[1]; t = t.slice(0, m.index); }
@@ -566,7 +567,8 @@ function lfmt(t, hide, ng) {
   x = x.replace(/==(.+?)==/g, (_, a) => hide ? blank(a) : `<mark><b>${a}</b></mark>`);
   x = x.replace(/~~(.+?)~~/g, '<s class="ng">$1</s>');
   if (hide && ng) x = x.replace(/→ (.+)$/, (_, a) => '→ ' + blank(a));
-  return {html: (star ? '<span class="star">★</span>' : '') + x + (tag ? `<span class="ptag">過去問 ${esc(tag)}</span>` : ''), star};
+  const pn = rowN != null ? rowN : pastN(tag);
+  return {html: (star ? `<span class="star${pn >= 2 ? '' : ' s1'}">★</span>` : '') + x + (tag ? `<span class="ptag">過去問 ${esc(tag)}</span>` : ''), star};
 }
 const TBL = [];
 const tpClean = s => String(s).replace(/〔[^〕]*〕\s*$/, '').replace(/==|~~|\*\*/g, '').replace(/^★/, '').trim();
@@ -657,14 +659,14 @@ function lbodyHTML(L, hide) {
     if (typeof b === 'string') { const r = lfmt(b, hide); ul.push(`<li class="${r.star ? 'past' : ''}">${r.html}</li>`); (L.ng || []).forEach((x, j) => { if (at[j] === k) ul.push(`<li class="lng1"><span class="lng1h">過去問のウソの選択肢</span>${lfmt(x, hide, true).html}</li>`); }); continue; }
     flush();
     if (b.h) h += `<div class="lsub">${esc(b.h)}</div>`;
-    else if (b.t) h += (hide ? '' : `<button class="tpb" data-ti="${TBL.push(b.t) - 1}">表で練習</button>`) + `<div class="ltw"><table class="ltbl"><thead><tr>${b.t[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r => `<tr>${r.map(c => `<td>${lfmt(c, hide).html}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    else if (b.t) h += (hide ? '' : `<button class="tpb" data-ti="${TBL.push(b.t) - 1}">表で練習</button>`) + `<div class="ltw"><table class="ltbl"><thead><tr>${b.t[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${b.t.slice(1).map(r => `<tr>${r.map(c => `<td>${lfmt(c, hide, false, pastN((String(r.join(' ')).match(/〔[^〕]+〕/g) || []).join(' '))).html}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   flush();
   const rest = (L.ng || []).filter((x, j) => !(at[j] >= 0));
   if (rest.length) h += `<div class="lng"><h4>${rest.length < (L.ng || []).length ? 'ほかの' : ''}過去問に出たウソの選択肢</h4><p class="lngn">どの文のことか決められない、誤りの選択肢です。→ の右が正しい答え。</p><ul>${rest.map(x => `<li>${lfmt(x, hide, true).html}</li>`).join('')}</ul></div>`;
   return h;
 }
-const LEGEND = '<div class="lgnd"><span><mark><b>太字の黄色</b></mark> 過去問の正解</span><span><s class="ng">打ち消し</s> 過去問に出たウソの選択肢</span><span><span class="star">★</span>過去問に出た</span></div>';
+const LEGEND = '<div class="lgnd"><span><mark><b>太字の黄色</b></mark> 過去問の正解</span><span><s class="ng">打ち消し</s> 過去問に出たウソの選択肢</span><span><span class="star">★</span>過去問に2回以上出た</span><span><span class="star s1">★</span>過去問に1回出た</span></div>';
 function lnItems(ch) { return ch.topics ? ch.topics.map(t => ({kind: 't', id: t.id, t})) : ch.order.filter(id => SITE[id] && LN.sites[id]).map(id => ({kind: 's', id})); }
 function lnDone(ch) { const ln = ST.ln || {}; return lnItems(ch).filter(x => ln[x.id]).length; }
 let LNQ = '';
@@ -692,7 +694,7 @@ function learnHomeInner() {
     <div class="winfo"><div class="t" id="winfo"></div><button class="btn pri" id="wgo" style="width:100%">この章を開く</button></div>
     <input class="lsrch" id="lsrch" type="search" placeholder="遺産名で探す(例: ガウディ)" value="${esc(LNQ)}" autocomplete="off">
     <div id="lres">${learnResults()}</div>
-    <p class="muted" style="margin:10px 0 0;font-size:13px">★は過去問(2023年3・7・12月)に出た項目です。</p>`;
+    <p class="muted" style="margin:10px 0 0;font-size:13px">★は過去問(2023年3・7・12月)に出た項目です。金色は2回以上、灰色は1回。</p>`;
 }
 function learnHomeHTML() { return LN ? `<div class="card" id="lhome">${learnHomeInner()}</div>` : ''; }
 function bindLearnHome() {
@@ -709,7 +711,7 @@ function bindLearnHome() {
     const i = Math.min(its.length - 1, Math.max(0, Math.round(pos)));
     if (i !== cur) {
       cur = i; const ch = LN.chapters[i], n = lnItems(ch).length, d = lnDone(ch);
-      $('#winfo').innerHTML = `<b>第${lnNo(ch)}章 ${esc(lnShort(ch))}</b>${grp(lnNo(ch))}・${d >= n && n ? '読み終えた' : d + ' / ' + n}`;
+      $('#winfo').innerHTML = `<b>第${lnNo(ch)}章 ${esc(lnShort(ch))}</b>${grp(lnNo(ch))}・${d >= n && n ? '読み終えた' : '読んだ ' + d + ' / ' + n}`;
       $('#wgo').dataset.ch = ch.id;
       try { if (navigator.vibrate) navigator.vibrate(5); } catch (e) {}
     }
@@ -744,7 +746,10 @@ function bindLearnNav() {
   $('#quit').onclick = () => closeStudy();
   window.scrollTo(0, 0); $('#study').scrollTop = 0;
 }
-function shead() { return `<div class="shead"><button class="btn sm sec" id="quit" aria-label="やめる">✕</button><div class="prog"><b style="width:${S.i / S.list.length * 100}%"></b></div><span class="num muted">${S.i + 1} / ${S.list.length}</span></div>`; }
+function shead() {
+  const lm = S.mode === 'learn', n = lm ? S.list.length - 1 : S.list.length, k = lm ? S.i : S.i + 1, w = lm ? Math.max(0, S.i - 1) / n : S.i / S.list.length;
+  return `<div class="shead"><button class="btn sm sec" id="quit" aria-label="やめる">✕</button><div class="prog"><b style="width:${w * 100}%"></b></div><span class="num muted">${lm && !k ? 'はじめに' : k + ' / ' + n}</span></div>`;
+}
 const fullHTML = s => { const L = LN.sites[s.id]; if (!L || !L.full) return ''; return `<details class="lfull"><summary>${s.new ? '公的資料の要点を全部見る' : 'テキストの要点を全部見る'}</summary><p>${s.new ? 'テキスト外の遺産です。国・自治体などの資料から書き起こしました。' : '学習データ(テキストの書き起こし)の全文です。上の要点で省いた数字や構成資産もここにあります。'}</p><ul class="facts">${s.facts.map(f => `<li>${esc(plain(f.replace(/^マーカー[::]\s*/, '')))}</li>`).join('')}</ul></details>`; };
 function showLearn(cur) {
   const ch = LN.chapters.find(c => c.id === (cur.intro || cur.ch));
