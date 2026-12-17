@@ -184,7 +184,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;border-
 mark{background:light-dark(#ffe866,#6b5a00);color:inherit;padding:1px 3px;border-radius:4px}
 mark b{font-weight:900}
 s.ng{color:inherit;text-decoration-line:line-through;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--ng) 75%,transparent)}
-.star{color:#d89a00;font-weight:900;margin-right:3px}.star.s1{color:#8a8f9c}
+.star{color:#d89a00;font-weight:900;margin-right:3px}.star.s1{color:#8a8f9c}.kw{text-decoration:underline;text-decoration-color:light-dark(#4f74e8,#7d9bff);text-decoration-thickness:2px;text-underline-offset:3px}
 .ptag{display:inline-block;font-size:11.5px;color:var(--mute);margin-left:6px;white-space:nowrap}
 .lpts{margin:0;padding:0;list-style:none}.lpts li{position:relative;margin:0;padding:9px 0 9px 16px;line-height:1.7;font-size:16px;border-bottom:1px solid var(--line)}
 .lpts li:last-child{border-bottom:0}
@@ -565,13 +565,14 @@ function lfmt(t, hide, ng, rowN) {
   let x = esc(t.replace(/\*\*/g, ''));
   const blank = a => `<button class="bl" data-a="${a}" style="min-width:${Math.min(9, 1.2 + a.length * .9)}em">？</button>`;
   x = x.replace(/==(.+?)==/g, (_, a) => hide ? blank(a) : `<mark><b>${a}</b></mark>`);
+  x = x.replace(/\^\^(.+?)\^\^/g, (_, a) => hide ? blank(a) : `<b class="kw">${a}</b>`);
   x = x.replace(/~~(.+?)~~/g, '<s class="ng">$1</s>');
   if (hide && ng) x = x.replace(/→ (.+)$/, (_, a) => '→ ' + blank(a));
   const pn = rowN != null ? rowN : pastN(tag);
   return {html: (star ? `<span class="star${pn >= 2 ? '' : ' s1'}">★</span>` : '') + x + (tag ? `<span class="ptag">過去問 ${esc(tag)}</span>` : ''), star};
 }
 const TBL = [];
-const tpClean = s => String(s).replace(/〔[^〕]*〕\s*$/, '').replace(/==|~~|\*\*/g, '').replace(/^★/, '').trim();
+const tpClean = s => String(s).replace(/〔[^〕]*〕\s*$/, '').replace(/==|~~|\*\*|\^\^/g, '').replace(/^★/, '').trim();
 let TP = null;
 function openTP(ti) {
   const t = TBL[ti], rows = t.slice(1).map(r => ({l: tpClean(r[0]), a: tpClean(r[1])}));
@@ -666,7 +667,7 @@ function lbodyHTML(L, hide) {
   if (rest.length) h += `<div class="lng"><h4>${rest.length < (L.ng || []).length ? 'ほかの' : ''}過去問に出たウソの選択肢</h4><p class="lngn">どの文のことか決められない、誤りの選択肢です。→ の右が正しい答え。</p><ul>${rest.map(x => `<li>${lfmt(x, hide, true).html}</li>`).join('')}</ul></div>`;
   return h;
 }
-const LEGEND = '<div class="lgnd"><span><mark><b>太字の黄色</b></mark> 過去問の正解</span><span><s class="ng">打ち消し</s> 過去問に出たウソの選択肢</span><span><span class="star">★</span>過去問に2回以上出た</span><span><span class="star s1">★</span>過去問に1回出た</span></div>';
+const LEGEND = '<div class="lgnd"><span><mark><b>太字の黄色</b></mark> 過去問の正解</span><span><b class="kw">下線</b> 覚えたい語</span><span><s class="ng">打ち消し</s> 過去問に出たウソの選択肢</span><span><span class="star">★</span>過去問に2回以上出た</span><span><span class="star s1">★</span>過去問に1回出た</span></div>';
 function lnItems(ch) { return ch.topics ? ch.topics.map(t => ({kind: 't', id: t.id, t})) : ch.order.filter(id => SITE[id] && LN.sites[id]).map(id => ({kind: 's', id})); }
 function lnDone(ch) { const ln = ST.ln || {}; return lnItems(ch).filter(x => ln[x.id]).length; }
 let LNQ = '';
@@ -811,7 +812,7 @@ function showCard(cur) {
         <div class="row" style="flex-wrap:wrap;gap:6px">${s ? `<span class="chip fchip f-${s.f}">${FNAME[s.f]}</span>` : '<span class="chip fchip f-基礎">基礎知識</span>'}<span class="sp"></span><span class="rstep num">${kCard} / ${nCard}件</span></div>
         <h2>${esc(s ? s.n : topic.title)}</h2>
         <div class="hook">${esc(L.lead)}</div>
-        <div class="row" style="margin-top:10px"><span class="muted" style="font-size:13px">黄色の語を隠して思い出す</span><span class="sp"></span><button class="sheetbtn ${RSHEET ? 'on' : ''}" id="rsh">赤シート ${RSHEET ? 'ON' : 'OFF'}</button></div>
+        <div class="row" style="margin-top:10px"><span class="muted" style="font-size:13px">黄色と下線の語を隠して思い出す</span><span class="sp"></span><button class="sheetbtn ${RSHEET ? 'on' : ''}" id="rsh">赤シート ${RSHEET ? 'ON' : 'OFF'}</button></div>
         <div id="lb">${body()}</div>
         ${s && s.cr.length ? `<div class="rsec"><h3>登録基準</h3>${s.cr.map(c => `<div class="crow"><b>(${c})</b><span>${CRM[c]}</span></div>`).join('')}</div>` : ''}
         <button class="btn pri" id="nx" style="margin-top:18px;width:100%">${S.list[S.i + 1] && !S.list[S.i + 1].card ? '2問で確かめる' : S.i + 1 >= S.list.length ? '結果を見る' : '次へ'}</button>
