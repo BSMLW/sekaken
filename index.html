@@ -797,6 +797,13 @@ function startRead(more) {
   S = {title: '覚える', list, i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
   $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
 }
+function startReview() {
+  const ids = Object.keys(ST.ln || {}).filter(id => SITE[id] || LN.chapters.some(c => (c.topics || []).some(x => x.id === id)));
+  if (!ids.length) { toast('先に「学ぶ」で読んでください。読んだものがここに出ます'); return; }
+  S = {title: '見直す', review: true, list: ids.map(id => ({card: id})), i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
+  $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
+}
+const VER = {"v": "2026.12.17-3", "notes": ["「覚える」に「見直す」を足した。学んだもの全部を、前へ・次へで好きなだけめくれる(赤シートつき)。今日の5件の順番は変わらない。", "「覚える」の赤シートで、過去問に出ていない項目も覚えたい語(下線)を隠せるようにした。", "「学ぶ」の分かりにくい文を書き直し、ウソの選択肢の取り消し線を誤っている語だけにした。★の色で過去問に出た回数を分けた。"]}; // 版の表示はここ(データを変えない更新でも版を上げられる)
 let RSHEET = true;
 function showCard(cur) {
   const id = cur.card, t = today(), s = SITE[id];
@@ -815,13 +822,14 @@ function showCard(cur) {
         <div class="row" style="margin-top:10px"><span class="muted" style="font-size:13px">黄色と下線の語を隠して思い出す</span><span class="sp"></span><button class="sheetbtn ${RSHEET ? 'on' : ''}" id="rsh">赤シート ${RSHEET ? 'ON' : 'OFF'}</button></div>
         <div id="lb">${body()}</div>
         ${s && s.cr.length ? `<div class="rsec"><h3>登録基準</h3>${s.cr.map(c => `<div class="crow"><b>(${c})</b><span>${CRM[c]}</span></div>`).join('')}</div>` : ''}
-        <button class="btn pri" id="nx" style="margin-top:18px;width:100%">${S.list[S.i + 1] && !S.list[S.i + 1].card ? '2問で確かめる' : S.i + 1 >= S.list.length ? '結果を見る' : '次へ'}</button>
+        ${S.review ? `<div style="display:grid;grid-template-columns:${S.i ? '1fr 2fr' : '1fr'};gap:10px;margin-top:18px">${S.i ? '<button class="btn sec" id="pv">前へ</button>' : ''}<button class="btn pri" id="nx">${S.i + 1 >= S.list.length ? '終わる' : '次へ'}</button></div>` : `<button class="btn pri" id="nx" style="margin-top:18px;width:100%">${S.list[S.i + 1] && !S.list[S.i + 1].card ? '2問で確かめる' : S.i + 1 >= S.list.length ? '結果を見る' : '次へ'}</button>`}
       </div>
     </div>`;
   const bindBl = () => $('#sw').querySelectorAll('.bl').forEach(b => b.onclick = () => { b.textContent = b.dataset.a; b.classList.add('on'); });
   bindBl();
   $('#rsh').onclick = () => { RSHEET = !RSHEET; $('#rsh').classList.toggle('on', RSHEET); $('#rsh').textContent = '赤シート ' + (RSHEET ? 'ON' : 'OFF'); $('#lb').innerHTML = body(); bindBl(); };
-  $('#nx').onclick = () => { const nx = S.list[S.i + 1]; if (!nx || nx.of !== id) readDone(id); S.i++; showQ(); };
+  if (S.review) { $('#nx').onclick = () => { S.i++; showQ(); }; if ($('#pv')) $('#pv').onclick = () => { S.i--; showQ(); }; }
+  else $('#nx').onclick = () => { const nx = S.list[S.i + 1]; if (!nx || nx.of !== id) readDone(id); S.i++; showQ(); };
   $('#quit').onclick = () => finish(true);
   tick(); window.scrollTo(0, 0); $('#study').scrollTop = 0;
 }
@@ -915,7 +923,8 @@ function renderHome() {
     <div class="card today">
       <div class="row"><h2 style="margin:0">覚える</h2><span class="sp"></span><span class="num muted">${RT.done} / ${READN}件</span></div>
       <p class="muted" style="margin:6px 0 10px">「学ぶ」で読んだものを、赤シートで隠して思い出し、すぐ2問で確かめます。学んだ ${RT.avail}件・覚えた回数 ${RT.total}件</p>
-      <button class="btn ${RT.left && RT.avail ? 'pri' : 'sec'}" id="rgo">${!RT.avail ? 'まだ学んだものがありません' : RT.left ? (RT.done ? '続ける' : '今日の5件') : 'もう5件'}</button>
+      <div style="display:grid;grid-template-columns:${RT.avail ? '2fr 1fr' : '1fr'};gap:10px"><button class="btn ${RT.left && RT.avail ? 'pri' : 'sec'}" id="rgo">${!RT.avail ? 'まだ学んだものがありません' : RT.left ? (RT.done ? '続ける' : '今日の5件') : 'もう5件'}</button>${RT.avail ? '<button class="btn sec" id="rvw">見直す</button>' : ''}</div>
+      ${RT.avail ? '<p class="muted" style="margin:8px 0 0;font-size:13px">見直す=学んだもの全部を好きなだけめくれます。今日の5件の順番は変わりません。</p>' : ''}
     </div>
     <div class="card today">
       <div class="row"><h2 style="margin:0">今日の15分</h2><span class="sp"></span><span class="num muted">${p.done} / ${p.n}問</span></div>
@@ -935,8 +944,9 @@ function renderHome() {
       <div class="legend"><span><i style="background:var(--pri)"></i>20問以上</span><span><i style="background:color-mix(in srgb,var(--pri) 25%,var(--card2))"></i>少し</span><span><i style="background:repeating-linear-gradient(45deg,var(--card2) 0 3px,var(--line) 3px 5px)"></i>旅行(連続は途切れない)</span><span><i style="background:var(--ng)"></i>試験日</span></div>
     </div>`;
   $('#go').onclick = () => startToday(p.left === 0);
-  $('#v-home').insertAdjacentHTML('beforeend', `<div class="ver muted">版 ${esc((D.ver || {}).v || '')}</div>`);
+  $('#v-home').insertAdjacentHTML('beforeend', `<div class="ver muted">版 ${esc(VER.v || '')}</div>`);
   $('#rgo').onclick = () => startRead(RT.left === 0);
+  if ($('#rvw')) $('#rvw').onclick = () => startReview();
   $('#mgo').onclick = () => startMock();
   bindLearnHome();
   $('#cp').onclick = () => { const d = parse(calM + '-01'); d.setMonth(d.getMonth() - 1); calM = ymd(d).slice(0, 7); renderHome(); };
@@ -1053,7 +1063,7 @@ function renderRec() {
     <div class="card"><h2>データの控え</h2><p class="muted" style="margin:0 0 8px">保存は自動です(${esc(SYNC[1])})。念のための控えを写したり、戻したりできます。</p>
       <div class="set"><button id="cpy">控えをコピー</button><button id="imp">控えから戻す</button></div>
       <textarea id="bk" hidden placeholder="控えを貼り付けて「戻す」を押す"></textarea><button class="btn sm sec" id="doimp" hidden style="margin-top:8px">戻す</button></div>
-    <div class="card"><h2>この版</h2><p style="margin:0;font-weight:700" class="num">版 ${esc((D.ver || {}).v || '')}</p><ul class="facts">${((D.ver || {}).notes || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="card"><h2>この版</h2><p style="margin:0;font-weight:700" class="num">版 ${esc(VER.v || '')}</p><ul class="facts">${(VER.notes || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
     <p class="muted" style="text-align:center">教材: 公式テキスト第5版第2刷(2024年8月時点)と過去問3回分(2023年)。時事とテキスト外の遺産(佐渡島の金山・飛鳥・藤原の宮都)は、世界遺産検定の2025・2026年の資料と国・自治体の資料から(2026年12月15日に確認)。</p>`;
   $('#v-rec').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { ST.set.n = +b.dataset.n; save(); renderRec(); });
   bindRows($('#v-rec'));
