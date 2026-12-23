@@ -106,6 +106,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .mini .ph{border-radius:10px;aspect-ratio:1}
 .credit{font-size:11.5px;line-height:1.45;color:var(--mute);padding:6px 16px 0;overflow-wrap:anywhere}.credit a{color:inherit;text-decoration:underline}
 .fb .credit{padding:4px 2px 0}
+.pqi{border-radius:14px;overflow:hidden;background:var(--card2);aspect-ratio:4/3}.pqi img{width:100%;height:100%;object-fit:cover;display:block}
 .xph{display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;margin:10px 0 16px}.xph.one{grid-template-columns:1fr}.xph figure{margin:0;min-width:0}.xph .xb{display:block;width:100%;padding:0;border-radius:12px;overflow:hidden;background:var(--card2);aspect-ratio:4/3}.xph.one .xb{aspect-ratio:3/2}.xph img{width:100%;height:100%;object-fit:cover;display:block}.xph figcaption{font-size:13px;line-height:1.5;margin-top:5px;color:var(--mute)}
 .xv{position:fixed;inset:0;z-index:70;background:#000;color:#fff;display:none;flex-direction:column;justify-content:center;padding:max(56px,env(safe-area-inset-top)) 0 max(20px,env(safe-area-inset-bottom))}.xv.on{display:flex}.xv img{max-width:100%;max-height:74vh;object-fit:contain;margin:0 auto}.xv p{margin:12px 18px 0;font-size:16px;font-weight:700}.xv .credit{color:#bbb;padding:6px 18px 0}
 .mini b{display:block;line-height:1.35}
@@ -357,9 +358,10 @@ function predict() {
 }
 function streak() {
   let d = today(), n = 0;
-  if (!(ST.days[d] && ST.days[d].n)) d = addD(d, -1);
+  const did = x => ST.days[x] && (ST.days[x].n || ST.days[x].pq);
+  if (!did(d)) d = addD(d, -1);
   for (let i = 0; i < 400; i++) {
-    if (ST.days[d] && ST.days[d].n) n++; else if (!isRest(d)) break;
+    if (did(d)) n++; else if (!isRest(d)) break;
     d = addD(d, -1);
   }
   return n;
@@ -446,6 +448,7 @@ function startToday(extra) {
 function showQ() {
   const sw = $('#sw');
   if (S.i >= S.list.length) return finish();
+  if (S.pquiz) return showPQ(S.list[S.i]);
   if (S.list[S.i].card) return showCard(S.list[S.i]);
   if (S.list[S.i].intro || S.list[S.i].learn) return showLearn(S.list[S.i]);
   const cur = S.list[S.i], it = ITEM[cur.id], qi = cur.qi ?? qOf(it), q = Q[qi]; cur.qi = qi;
@@ -532,6 +535,7 @@ function answer(k) {
 function keyFact(s) { return s.facts.find(f => f.includes('**')) || s.facts[0] || ''; }
 function finish(quit) {
   clearInterval(clockT);
+  if (S.pquiz) return finishPQ(quit);
   if (S.mock) { const sec = Math.min(MOCKSEC, Math.round((Date.now() - S.t0) / 1000)), t = today(); if (ST.days[t]) { ST.days[t].s = (ST.days[t].s || 0) + sec; save(); } if (!S.list.some(x => x.done)) { closeStudy(); return; } return mockResult(quit || S.i < S.list.length); }
   const sec = Math.round((Date.now() - S.t0) / 1000), t = today();
   if (ST.days[t]) { ST.days[t].s = (ST.days[t].s || 0) + sec; save(); }
@@ -819,7 +823,64 @@ function startReview() {
   S = {title: '見直す', review: true, list: ids.map(id => ({card: id})), i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
   $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
 }
-const VER = {"v": "2026.12.23", "notes": ["第1章と日本の遺産に、文に出てくる場所・建物・生き物の写真を足した。写真は関係する文のすぐ下に出る。押すと大きく見られる。", "「覚える」「見直す」にも同じ写真が出る。赤シートの間は写真の名前も隠れ、押すと出る。", "写真がなかった百舌鳥・古市、長崎と天草、佐渡、飛鳥・藤原の4件にも、一番上の写真を入れた。"]}; // 版の表示はここ(データを変えない更新でも版を上げられる)
+const VER = {"v": "2026.12.24", "notes": ["写真クイズを足した。写真だけを見て、どの遺産かを4択で当てる。10問・1〜2分。写真クイズだけの日も連続日数に入る。", "第1章と日本の遺産に、文に出てくる場所・建物・生き物の写真を足した。写真は関係する文のすぐ下に出る。押すと大きく見られる。", "「覚える」「見直す」にも同じ写真が出る。赤シートの間は写真の名前も隠れ、押すと出る。"]}; // 版の表示はここ(データを変えない更新でも版を上げられる)
+/* ---------- 写真クイズ(写真だけで遺産を当てる。復習の間隔は変えない) ---------- */
+const PQN = 10;
+function pqPhotos(id) {
+  const s = SITE[id], a = s.img ? [{f: s.img, c: '', p: s.pc}] : [];
+  for (const k in XPH) if (k.startsWith(id + ':')) XPH[k].forEach(p => a.push({f: p[0], c: p[1], p: {a: p[2], l: p[3], u: p[4]}}));
+  return a;
+}
+function pqLearned() { return Object.keys(ST.ln || {}).filter(id => SITE[id] && LN.sites[id] && pqPhotos(id).length); }
+function startPQ() {
+  const pq = ST.pq || {}, known = pqLearned(), ks = new Set(known);
+  // 前に間違えたもの → あまり出ていないもの の順。同じくらいなら順番はばらばら
+  const rank = id => { const x = pq[id]; return !x ? 1 : x.w ? 0 : 1 + x.n; };
+  let ids = shuffle([...known]).sort((a, b) => rank(a) - rank(b)).slice(0, PQN);
+  if (ids.length < PQN) ids = ids.concat(shuffle(D.sites.filter(s => s.f === '日本' && !ks.has(s.id) && LN.sites[s.id] && pqPhotos(s.id).length).map(s => s.id)).slice(0, PQN - ids.length));
+  const list = shuffle(ids).map(id => {
+    const s = SITE[id], ph = pqPhotos(id), lear = D.sites.filter(x => x.id !== id && x.f === s.f && x.n !== s.n);
+    const near = shuffle(lear.filter(x => x.chap === s.chap)), far = shuffle(lear.filter(x => x.chap !== s.chap));
+    return {pq: id, ph: ph[ph.length > 1 && Math.random() < .5 ? 1 + Math.floor(Math.random() * (ph.length - 1)) : 0], fresh: !ks.has(id), op: shuffle([id, ...near.concat(far).slice(0, 3).map(x => x.id)])};
+  });
+  S = {title: '写真クイズ', pquiz: true, list, i: 0, ok: 0, ng: 0, miss: [], t0: Date.now(), before: 0, again: new Set(), learned: new Set()};
+  $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
+}
+function showPQ(c) {
+  const sw = $('#sw');
+  sw.innerHTML = `<div class="shead"><button class="btn sm sec" id="quit" aria-label="やめる">✕</button><div class="prog"><b style="width:${S.i / S.list.length * 100}%"></b></div><span class="num muted">${S.i + 1} / ${S.list.length}</span></div>
+    <div class="qcard pq"><div class="pqi"><img src="${c.ph.f}" alt="どの遺産の写真でしょう"></div>
+      <div class="row" style="margin:12px 0 10px"><b>この写真はどの遺産?</b><span class="sp"></span>${c.fresh ? '<span class="chip">これから学ぶ遺産</span>' : ''}</div>
+      <div class="opts">${c.op.map((id, n) => `<button class="opt" data-id="${id}"><span class="k">${'ABCD'[n]}</span><span>${esc(SITE[id].n)}</span></button>`).join('')}</div>
+      <div class="fb" id="fb"></div></div>`;
+  sw.querySelectorAll('.opt').forEach(b => b.onclick = () => answerPQ(c, b.dataset.id));
+  $('#quit').onclick = () => finish(true);
+  window.scrollTo(0, 0); $('#study').scrollTop = 0;
+}
+function answerPQ(c, id) {
+  if (c.done) return; c.done = true;
+  const good = id === c.pq, s = SITE[c.pq], L = LN.sites[c.pq], t = today();
+  $('#sw').querySelectorAll('.opt').forEach(b => { b.disabled = true; if (b.dataset.id === c.pq) b.classList.add('ok'); else if (b.dataset.id === id) b.classList.add('ng'); });
+  if (good) S.ok++; else { S.ng++; S.miss.push(c.pq); }
+  const all = ST.pq = ST.pq || {}, x = all[c.pq] = all[c.pq] || {n: 0, w: 0}; x.n++; x.w = good ? 0 : 1;
+  const day = ST.days[t] || (ST.days[t] = {n: 0, c: 0, s: 0}); day.pq = (day.pq || 0) + 1; save();
+  const fb = $('#fb'); fb.className = 'fb on ' + (good ? 'good' : 'bad');
+  fb.innerHTML = `<h3>${good ? '正解' : '不正解'}</h3><div style="font-weight:700">${esc(s.n)}</div><div class="muted">${esc(s.loc)}${c.ph.c ? '・写真は' + esc(c.ph.c) : ''}</div>
+    <p style="margin:8px 0 0">${esc(plain(L.lead || ''))}</p>${credit({pc: c.ph.p})}
+    <button class="btn pri next" id="nx">${S.i + 1 >= S.list.length ? '結果を見る' : '次へ'}</button>`;
+  $('#nx').onclick = () => { S.i++; showQ(); };
+  $('#nx').focus({preventScroll: true}); fb.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+function finishPQ(quit) {
+  const sec = Math.round((Date.now() - S.t0) / 1000), t = today(), n = S.ok + S.ng;
+  if (ST.days[t] && n) { ST.days[t].s = (ST.days[t].s || 0) + sec; save(); }
+  if (!n) { closeStudy(); return; }
+  $('#sw').innerHTML = `<div class="done"><div class="muted">写真クイズ${quit ? '(途中まで)' : ''}</div>
+    <div class="big num" style="margin-top:10px">${S.ok}<span style="font-size:28px;color:var(--mute)"> / ${n}</span></div><div class="muted">正解 ・ ${Math.floor(sec / 60)}分${sec % 60}秒</div>
+    ${S.miss.length ? `<div class="card" style="text-align:left;margin-top:22px"><b>間違えた遺産</b><p class="muted" style="margin:4px 0 8px;font-size:13px">次の写真クイズで先に出ます。押すと図鑑が開きます。</p>${S.miss.map(id => srow(SITE[id])).join('')}</div>` : '<p style="margin-top:18px;font-weight:700">全問正解!</p>'}
+    <div style="display:grid;gap:10px;margin-top:16px"><button class="btn pri" id="more">もう10問</button><button class="btn sec" id="home">ホームに戻る</button></div></div>`;
+  bindRows($('#sw')); $('#more').onclick = startPQ; $('#home').onclick = closeStudy;
+}
 let RSHEET = true;
 function showCard(cur) {
   const id = cur.card, t = today(), s = SITE[id];
@@ -915,7 +976,7 @@ function calHTML() {
   let h = '日月火水木金土'.split('').map(d => `<div class="h">${d}</div>`).join('');
   for (let i = 0; i < first.getDay(); i++) h += '<div class="d x"></div>';
   for (let d = 1; d <= days; d++) {
-    const k = calM + '-' + String(d).padStart(2, '0'), n = (ST.days[k] || {}).n || 0;
+    const k = calM + '-' + String(d).padStart(2, '0'), n = (ST.days[k] || {}).n || ((ST.days[k] || {}).pq ? 1 : 0);
     const c = k === D.exam ? 'exam' : n >= 20 ? 'l3' : n >= 10 ? 'l2' : n > 0 ? 'l1' : isRest(k) ? 'rest' : '';
     h += `<div class="d ${c} ${k === t ? 'today' : ''}" title="${k} ${n}問"><span class="num">${d}</span></div>`;
   }
@@ -943,6 +1004,11 @@ function renderHome() {
       ${RT.avail ? '<p class="muted" style="margin:8px 0 0;font-size:13px">見直す=学んだもの全部を好きなだけめくれます。今日の5件の順番は変わりません。</p>' : ''}
     </div>
     <div class="card today">
+      <div class="row"><h2 style="margin:0">写真クイズ</h2><span class="sp"></span><span class="num muted">10問・1〜2分</span></div>
+      <p class="muted" style="margin:6px 0 10px">写真だけを見て、どの遺産かを当てます。${pqLearned().length < PQN ? '学んだ遺産が10件になるまでは、これから学ぶ日本の遺産も混ざります。' : '学んだ遺産から出ます。'}</p>
+      <button class="btn sec" id="pqgo">写真クイズをする</button>
+    </div>
+    <div class="card today">
       <div class="row"><h2 style="margin:0">今日の15分</h2><span class="sp"></span><span class="num muted">${p.done} / ${p.n}問</span></div>
       <div class="plan">${p.left ? `<span class="chip">復習 ${p.rev}問</span><span class="chip">新しい問題 ${p.nw}問</span>` : '<span class="chip" style="background:var(--okbg);color:var(--ok)">今日の分は完了</span>'}${p.dueAll > p.rev ? `<span class="chip">復習待ち ${p.dueAll}</span>` : ''}</div>
       <button class="btn pri" id="go">${p.left ? (p.done ? '続きから解く' : 'はじめる') : 'もう少し解く(10問)'}</button>
@@ -962,6 +1028,7 @@ function renderHome() {
   $('#go').onclick = () => startToday(p.left === 0);
   $('#v-home').insertAdjacentHTML('beforeend', `<div class="ver muted">版 ${esc(VER.v || '')}</div>`);
   $('#rgo').onclick = () => startRead(RT.left === 0);
+  $('#pqgo').onclick = startPQ;
   if ($('#rvw')) $('#rvw').onclick = () => startReview();
   $('#mgo').onclick = () => startMock();
   bindLearnHome();
