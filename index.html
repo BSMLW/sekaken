@@ -137,6 +137,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 /* library */
 .search{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:14px;padding:0 12px;box-shadow:var(--sh);margin-top:8px}
 .search input{flex:1;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);min-height:48px;outline:none}
+.tgp{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:4px 14px 14px;margin-top:8px}.tgp h3{font-size:13px;color:var(--mute);margin:12px 0 6px;font-weight:700}
+.tgs{display:flex;flex-wrap:wrap;gap:6px}.tg{min-height:36px;padding:4px 12px;border-radius:99px;background:var(--card2);color:var(--ink);font-size:14px;font-weight:700}.tg small{font-size:12px;font-weight:500;opacity:.7;margin-left:3px}.tg[aria-pressed=true]{background:var(--pri);color:var(--bg)}.tg:disabled{opacity:.35}
+.tgbar{display:flex;gap:8px;align-items:center;margin-top:10px}.srow .hit{display:block;font-size:12px;color:var(--mute);line-height:1.5}.srow .hit b{color:var(--ink)}
 .seg{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
 .seg button{flex:none;min-height:38px;padding:4px 14px;border-radius:99px;background:var(--card);font-size:14px;font-weight:700;box-shadow:var(--sh)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -306,7 +309,7 @@ const CRM = {i:'人類の創造的資質を示す傑作',ii:'文化の交流を�
 const isRest = d => REST.some(([a,b]) => d >= a && d <= b);
 let D, ITEM = {}, SITE = {}, Q;
 let ST = {v:1, st:{}, days:{}, set:{n:20}, u:0};
-const LS = 'wh2-prod-v1';
+const LS = 'wh2-prod-v1', PREV = 'wh2-prev-v1';
 try { const j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j && j.st) ST = Object.assign(ST, j); } catch (e) {}
 
 /* ---------- 保存(Claude の保存機能+この端末) ---------- */
@@ -817,13 +820,13 @@ function startRead(more) {
   S = {title: '覚える', list, i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
   $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
 }
-function startReview() {
-  const ids = Object.keys(ST.ln || {}).filter(id => SITE[id] || LN.chapters.some(c => (c.topics || []).some(x => x.id === id)));
+function startReview(only) {
+  const ids = only || Object.keys(ST.ln || {}).filter(id => SITE[id] || LN.chapters.some(c => (c.topics || []).some(x => x.id === id)));
   if (!ids.length) { toast('先に「学ぶ」で読んでください。読んだものがここに出ます'); return; }
   S = {title: '見直す', review: true, list: ids.map(id => ({card: id})), i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
   $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
 }
-const VER = {"v": "2026.12.24", "notes": ["写真クイズを足した。写真だけを見て、どの遺産かを4択で当てる。10問・1〜2分。写真クイズだけの日も連続日数に入る。", "第3章から後の遺産300件に、文に出てくる場所・建物・生き物の写真を619枚足した。写真は関係する文のすぐ下に出る。押すと大きく見られる。", "写真がなかった42件にも、一番上の写真を入れた。", "次の更新からは、増えた写真だけを取り込む。"]}; // 版の表示はここ(データを変えない更新でも版を上げられる)
+const VER = {"v": "2026.12.24-2", "notes": ["図鑑の遺産327件に、テーマのタグをいくつも付けた。「タグで絞る」で組み合わせて選べて、出てきた遺産をそのまま見直せる。危機遺産・複合遺産・登録基準・地域でも絞れる。", "遺産を開くと、付いているタグが見える。押すと同じタグの遺産が出る。", "図鑑の検索で、要点の文章の言葉も探せるようにした。", "「記録」に「進み具合をリセット」を足した。リセット前に戻すこともできる。", "写真クイズと、第3章から後の写真661枚を足した。"]}; // 版の表示はここ(データを変えない更新でも版を上げられる)
 /* ---------- 写真クイズ(写真だけで遺産を当てる。復習の間隔は変えない) ---------- */
 const PQN = 10;
 function pqPhotos(id) {
@@ -951,8 +954,10 @@ function openSite(sid) {
       <dl class="kv"><dt>保有国</dt><dd>${esc(s.loc)}</dd><dt>登録年</dt><dd class="num">${esc(s.yr)}</dd><dt>テキスト</dt><dd>${s.new ? 'テキスト外(' + esc(s.yr) + '年登録)・学ぶでは第2章の最後' : '第' + s.chap + '章 ' + esc(D.chapters[s.chap] || '') + '・p.' + esc(s.pg)}</dd></dl>
       ${s.cr.length ? `<div class="crit">${s.cr.map(r => `<span><b>(${r})</b> ${CRM[r]}</span>`).join('')}</div>` : ''}
       <ul class="facts">${facts}</ul>
+      <h3 style="font-size:13px;color:var(--mute);margin:16px 0 6px">タグ(押すと同じタグの遺産が出ます)</h3><div class="tgs">${siteTags(sid).map(t => `<button class="tg" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <button class="btn pri" id="prac" style="margin-top:16px">この遺産を練習する(${it.qs.length}問)</button>
     </div>`);
+  $('#pn').querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { tagSel = new Set([b.dataset.tag]); libQ = ''; libF = 'all'; tagOpen = false; closeSheet(); show('lib'); });
   $('#prac').onclick = () => { closeSheet(); const list = []; it.qs.slice(0, 4).forEach(qi => list.push({id: sid, qi})); S = null; startSession([it], s.n); S.list = list; showQ(); };
 }
 
@@ -1096,6 +1101,33 @@ function srow(s) { const [c, l] = status(s.id); return `<button class="srow" dat
 function bindRows(root) { root.querySelectorAll('[data-sid]').forEach(b => b.onclick = () => openSite(b.dataset.sid)); }
 
 /* ---------- 図鑑 ---------- */
+// タグ(1つの遺産にいくつでも)。数字は遺産の番号。テキスト・問題のデータとは別に、ここで直せる
+const TAGG = [["信仰",[["キリスト教",[17,29,30,31,32,33,58,77,80,81,82,83,88,90,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,138,144,145,153,156,191,192,193,196,197,199,204,213,215,217,218,219,220,221,222,223,224,225,226,227,232,238,240,247]],["イスラム教",[45,86,113,114,115,116,117,118,119,120,121,135,145,188,212,229,230,238,239,240]],["仏教",[1,2,7,8,9,10,122,123,124,125,126,127,128,129,130,131,132,133,135,136,140,186,187,262,326]],["ヒンドゥー教",[62,136,140,141,142,143,186,189]],["神道",[2,5,7,8,10,15,16]],["ユダヤ教",[64,145,260]],["ほかの信仰",[19,45,47,63,66,68,74,133,134,135,137,139,140,145,147,148,152,169,171,172,178,179,182,185,241]]]],["建物・場所",[["城・宮殿・要塞",[7,8,12,19,30,34,41,56,64,77,78,82,83,84,87,90,94,112,116,118,120,121,132,145,159,160,163,173,177,186,187,188,189,197,210,211,212,214,215,216,217,232,233,236,238,239,240,243,244,245,246,247,248,263,264,326]],["庭園",[1,7,42,48,51,187,188,199,239,241,243,244,245,246]],["街並み・集落",[6,29,30,35,36,37,40,52,56,63,67,72,73,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,113,114,115,116,117,118,119,128,145,153,160,186,194,207,210,212,214,218,219,220,221,222,227,228,229,230,232,234,237,251,257,259]],["近現代建築",[4,81,89,96,97,118,198,199,200,201,202,203,204,205,206,207,208,250,257]],["橋・駅・劇場など",[57,78,79,80,96,147,190,195,203,208,209,242,252,253,254,259]],["墓・霊廟",[2,11,69,70,103,135,139,144,152,170,171,174,175,182,184,191,206,235,247,326]]]],["建築様式",[["ロマネスク",[81,98,99,192]],["ゴシック",[31,76,81,88,99,105,160,193,194,197,212,213,215,216,222,237,238,242]],["ルネサンス",[30,77,78,90,103,105,160,194,213,222,238]],["バロック",[29,78,81,90,98,108,112,160,195,196,218,219,221,223,228,243,244,246,248]],["ビザンツ",[32,102,106,107,109,138,144,191]],["アール・ヌーヴォー",[81,198,201]]]],["歴史",[["先史時代・岩絵",[0,44,45,60,161,162,163,164,165,166,167,168,169,172,180,291]],["遺跡・古代文明",[36,39,65,75,121,127,135,136,151,170,171,173,174,175,176,177,178,179,180,181,182,183,184,185,187,221,233,235,263,326]],["古代ギリシャ・ローマ",[46,52,64,83,88,114,138,144,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,190,191,192]],["交易・港町",[13,16,19,34,49,54,55,72,75,79,80,81,82,85,86,92,95,97,114,119,127,149,154,156,158,160,163,186,210,214,217,220,222,226,227,228,229,230,231,232,233,234,235,236,240,256,262,264]],["十字軍・騎士団",[81,145,210,211,212,213,214,215,216]],["大航海・植民地",[17,29,34,38,49,54,85,87,89,95,217,218,219,220,221,222,223,224,225,226,234,242,258,264]],["戦争・負の歴史",[14,34,38,46,64,79,82,97,101,107,114,142,145,211,228,258,259,260,261,262,263,264,271,320]],["産業・技術",[3,13,18,33,38,39,53,54,57,80,93,173,190,205,209,218,219,231,242,249,250,251,252,253,254,255,256,257,325]],["農業・牧畜",[37,38,39,40,41,42,43,44,46,50,51,62,181,278,291]],["先住民の文化",[29,35,39,44,47,60,66,74,134,161,162,165,180,221,224,225,266,278,290,291]],["道・巡礼",[5,10,55,98,99,100,102,111,123,124,126,137,139,144,156,196,230]]]],["自然",[["山・火山",[5,10,21,23,25,26,28,45,47,49,50,57,60,61,106,133,152,157,163,181,265,266,267,269,270,274,277,279,286,293,296,297,298,299,300,312,320]],["湖・川・湿地",[20,27,41,47,48,50,51,59,71,75,92,138,161,162,165,167,190,243,249,251,256,266,270,271,273,280,281,282,283,284,285,290,292,295,307,324]],["海・島・海岸",[15,16,17,19,20,22,23,24,28,34,36,48,59,66,68,70,74,82,104,134,169,210,212,231,232,234,243,254,258,261,264,267,268,272,274,276,277,284,285,286,296,297,298,300,301,305,306,308,309,310,311,312,313,314,315,316,317,318,319,321,323,325]],["森林",[20,21,22,23,24,37,61,161,182,206,270,281,286,287,288,289,290,291,296,299,307,309,312,318,320,322,324]],["草原・砂漠",[75,135,161,163,165,236,279,283,291,292,293,294,295,303,304,310,317]],["洞窟・カルスト",[40,44,45,60,70,162,164,265,270,271,272,273,274,296,300,323]],["氷河",[26,50,265,268,275,276,277,278,279,299]],["化石・地球の歴史",[25,71,166,167,265,266,267,268,269,277,291,298,300,301,302,303,304,305,313]],["生き物",[20,21,22,23,24,26,27,28,47,59,161,181,270,271,272,274,277,278,280,281,282,283,284,285,286,287,288,291,292,293,294,295,299,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324]]]]];
+let TAGS = null, TXT = null, tagSel = new Set(), tagOpen = false;
+function tagInit() {
+  if (TAGS) return;
+  const nat = c => D.regions[c] || '', cul = new Set([...Array(15).keys()].map(n => 's0' + (37 + n)));
+  const was = new Set(['s026', 's069', 's083', 's102', 's144', 's186', 's188', 's193', 's236', 's271', 's282', 's288', 's314']);
+  const auto = (name, f) => [name, D.sites.filter(f).map(s => s.id)];
+  const G = TAGG.map(([g, ts]) => [g, ts.map(([t, l]) => [t, l.map(n => 's' + String(n).padStart(3, '0'))])]);
+  G.unshift(['登録', [
+    auto('危機遺産', s => (s.danger && !s.danger.includes('脱')) || (s.sub === '危機遺産' && !was.has(s.id))), auto('危機遺産を脱した', s => was.has(s.id)),
+    auto('複合遺産', s => s.ty === '複合'), auto('文化的景観', s => cul.has(s.id) || s.sub === '文化的景観' || s.n.includes('文化的景観')),
+    auto('負の遺産', s => s.sub === '負の遺産' || ['s260', 's261'].includes(s.id)), auto('国をまたぐ遺産', s => s.cn.length > 1)]]);
+  G.push(['地域', [...new Set(D.sites.flatMap(s => s.cn.map(nat)))].filter(Boolean).map(r => auto(r, s => s.cn.some(c => nat(c) === r) || (r === '西アジア' && s.id === 's145')))]);
+  G.push(['登録基準', Object.keys(CRM).map(k => auto('(' + k + ')', s => s.cr.includes(k)))]);
+  G.push(['自分の進み具合', [['学んだ', null], ['まだ学んでいない', null]]]);
+  TAGS = {G, set: {}}; G.forEach(([g, ts]) => ts.forEach(([t, l]) => { if (l) TAGS.set[t] = new Set(l); }));
+}
+function tagHas(id, t) { const ln = !!(ST.ln || {})[id]; return t === '学んだ' ? ln : t === 'まだ学んでいない' ? !ln : TAGS.set[t].has(id); }
+function siteTags(id) { tagInit(); return TAGS.G.filter(([g]) => g !== '登録基準' && g !== '自分の進み具合').flatMap(([g, ts]) => ts.filter(([t]) => tagHas(id, t)).map(([t]) => t)); }
+const norm = t => String(t).normalize('NFKC').toLowerCase().replace(/[\s・=＝\-ー‐–—*^★「」『』]/g, '');
+function txtOf(id) {
+  if (!TXT) { TXT = {}; D.sites.forEach(s => { const L = LN.sites[s.id] || {body: []};
+    const ls = [L.lead || '', ...(L.body || []).map(x => typeof x === 'string' ? x : x.t ? x.t.map(r => r.join(' ')).join(' / ') : ''), ...s.facts].map(x => plain(String(x).replace(/~~.*?~~/g, '').replace(/==|\^\^/g, '')).replace(/^★/, '').replace(/〔[^〕]*〕\s*$/, '')).filter(Boolean);
+    TXT[s.id] = ls.map(x => [norm(x), x]); }); }
+  return TXT[id];
+}
 let libF = 'all', libQ = '', openCh = new Set();
 function ring(p, col) { const r = 17, c = 2 * Math.PI * r; return `<svg class="ring" viewBox="0 0 42 42"><circle cx="21" cy="21" r="${r}" fill="none" stroke="var(--card2)" stroke-width="5"/><circle cx="21" cy="21" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 21 21)" stroke-linecap="round"/><text x="21" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)" font-family="Outfit">${Math.round(p * 100)}</text></svg>`; }
 function newListHTML() {
@@ -1104,30 +1136,59 @@ function newListHTML() {
   return `<details class="card newl"><summary><span>2025・2026年に登録された遺産</span><span class="sp"></span><span class="muted num">${N.list.length}件</span></summary><p class="muted" style="margin:8px 0 0;font-size:13px">${esc(N.note)}</p>${tbl(2026)}${tbl(2025)}</details>`;
 }
 function renderLib() {
-  const segs = [['all', 'すべて'], ['日本', '日本'], ['文化', '文化'], ['自然', '自然・複合'], ['past', '過去問に出た'], ['bad', '要復習']];
+  tagInit(); const segs = [['all', 'すべて'], ['日本', '日本'], ['文化', '文化'], ['自然', '自然・複合'], ['past', '過去問に出た'], ['bad', '要復習']];
   $('#v-lib').innerHTML = `
-    <div class="top"><div><h1>図鑑</h1><div class="sub">テキストの${D.sites.filter(s => !s.new).length}件と、テキスト外の日本の遺産${D.sites.filter(s => s.new).length}件。押すと要点と登録基準が見られます</div></div></div>
-    <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="遺産名・国名で探す" value="${esc(libQ)}" autocomplete="off"></label>
+    <div class="top"><div><h1>図鑑</h1><div class="sub">テキストの${D.sites.filter(s => !s.new).length}件と、テキスト外の日本の遺産${D.sites.filter(s => s.new).length}件。押すと要点・登録基準・タグが見られます</div></div></div>
+    <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="遺産名・国名・要点の言葉で探す" value="${esc(libQ)}" autocomplete="off"></label>
     <div class="seg">${segs.map(([k, l]) => `<button data-f="${k}" aria-pressed="${libF === k}">${l}</button>`).join('')}</div>
+    <div class="tgbar"><button class="btn sm sec" id="tgt" aria-expanded="${tagOpen}">タグで絞る ${tagOpen ? '▲' : '▼'}</button><span class="sp"></span><span class="muted num" id="hitn"></span></div>
+    <div id="tgp"></div><div id="tga"></div>
     <div id="chaps"></div>${newListHTML()}`;
+  $('#tgt').onclick = () => { tagOpen = !tagOpen; $('#tgt').textContent = 'タグで絞る ' + (tagOpen ? '▲' : '▼'); $('#tgt').setAttribute('aria-expanded', tagOpen); drawTags(); };
   $('#q').oninput = e => { libQ = e.target.value; drawChaps(); };
   $('#v-lib').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { libF = b.dataset.f; renderLib(); });
   drawChaps();
 }
+function libList(skipTag) {
+  const q = norm(libQ);
+  return D.sites.filter(s => (libF === 'all' || s.f === libF || (libF === 'past' && s.past.length) || (libF === 'bad' && ST.st[s.id] && ST.st[s.id].b === 0))
+    && (!q || norm(s.n).includes(q) || norm(s.loc).includes(q) || txtOf(s.id).some(x => x[0].includes(q))) && (skipTag || [...tagSel].every(t => tagHas(s.id, t))));
+}
+function drawTags() {
+  const base = libList(), el = $('#tgp'), B = (t, n) => `<button class="tg" data-t="${esc(t)}" aria-pressed="${tagSel.has(t)}" ${!n && !tagSel.has(t) ? 'disabled' : ''}>${esc(t)}<small class="num">${n}</small></button>`;
+  el.className = tagOpen ? 'tgp' : '';
+  el.innerHTML = tagOpen ? '<p class="muted" style="margin:10px 0 0;font-size:13px">いくつでも選べます。選んだタグが全部付いている遺産だけが残ります。</p>' + TAGS.G.map(([g, ts]) => `<h3>${esc(g)}</h3><div class="tgs">${ts.map(([t]) => B(t, base.filter(s => tagHas(s.id, t)).length)).join('')}</div>`).join('') : '';
+  $('#tga').innerHTML = (!tagOpen && tagSel.size ? `<div class="tgs" style="margin-top:8px">${[...tagSel].map(t => `<button class="tg" data-t="${esc(t)}" aria-pressed="true" aria-label="${esc(t)}を外す">${esc(t)} ×</button>`).join('')}</div>` : '')
+    + (tagSel.size || libQ.trim() || libF !== 'all' ? `<div class="tgbar">${base.length ? `<button class="btn sm pri" id="tgr">この${base.length}件を見直す</button>` : ''}<button class="btn sm sec" id="tgc">条件を消す</button></div>` : '');
+  $('#v-lib').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = b.dataset.t; tagSel.has(t) ? tagSel.delete(t) : tagSel.add(t); drawChaps(); });
+  if ($('#tgr')) $('#tgr').onclick = () => startReview(base.map(s => s.id));
+  if ($('#tgc')) $('#tgc').onclick = () => { tagSel.clear(); libQ = ''; libF = 'all'; renderLib(); };
+  $('#hitn').textContent = base.length + '件';
+}
+function hitRow(s) {
+  const q = norm(libQ); let h = srow(s); if (!q || norm(s.n).includes(q) || norm(s.loc).includes(q)) return h;
+  const x = txtOf(s.id).find(x => x[0].includes(q)); if (!x) return h;
+  const t = x[1], p = Math.max(0, t.indexOf(libQ.trim()) - 14); return h.replace('</span></span>', `</span><span class="hit">${p ? '…' : ''}${esc(t.slice(p, p + 46))}${t.length > p + 46 ? '…' : ''}</span></span>`);
+}
 function drawChaps() {
-  const q = libQ.trim();
-  const ok = s => (libF === 'all' || s.f === libF || (libF === 'past' && s.past.length) || (libF === 'bad' && ST.st[s.id] && ST.st[s.id].b === 0)) && (!q || s.n.includes(q) || s.loc.includes(q));
+  const q = norm(libQ);
+  if (q) { // 言葉で探すときは、名前・国名が合うものを先に
+    const all = libList(), nm = all.filter(s => norm(s.n).includes(q) || norm(s.loc).includes(q)), tx = all.filter(s => !nm.includes(s));
+    const sec = (t, l) => l.length ? `<div class="chap"><div class="row" style="padding:12px 14px 6px"><b>${t}</b><span class="sp"></span><span class="muted num">${l.length}件</span></div><div class="sl">${l.map(hitRow).join('')}</div></div>` : '';
+    $('#chaps').innerHTML = sec('名前・国名が合うもの', nm) + sec('要点に出てくるもの', tx) || '<p class="muted" style="text-align:center;margin-top:30px">見つかりませんでした</p>';
+    bindRows($('#chaps')); drawTags(); return;
+  }
   const groups = {};
-  for (const s of D.sites) if (ok(s)) (groups[s.chap] || (groups[s.chap] = [])).push(s);
+  for (const s of libList()) (groups[s.chap] || (groups[s.chap] = [])).push(s);
   const ks = Object.keys(groups).map(Number).sort((a, b) => a - b);
-  const forceOpen = q || libF === 'past' || libF === 'bad';
+  const forceOpen = libQ.trim() || tagSel.size || libF === 'past' || libF === 'bad';
   $('#chaps').innerHTML = ks.length ? ks.map(c => {
     const ss = groups[c], m = ss.filter(s => ST.st[s.id] && ST.st[s.id].b >= 3).length / ss.length;
     const o = forceOpen || openCh.has(c);
-    return `<div class="chap"><button data-c="${c}" aria-expanded="${o}">${ring(m, 'var(--pri)')}<span><span class="muted">第${c}章</span><br><span class="t">${esc(D.chapters[c] || '')}</span></span><span class="muted num">${ss.length}件</span></button>${o ? `<div class="sl">${ss.map(srow).join('')}</div>` : ''}</div>`;
+    return `<div class="chap"><button data-c="${c}" aria-expanded="${o}">${ring(m, 'var(--pri)')}<span><span class="muted">第${c}章</span><br><span class="t">${esc(D.chapters[c] || '')}</span></span><span class="muted num">${ss.length}件</span></button>${o ? `<div class="sl">${ss.map(hitRow).join('')}</div>` : ''}</div>`;
   }).join('') : '<p class="muted" style="text-align:center;margin-top:30px">見つかりませんでした</p>';
   $('#chaps').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const c = +b.dataset.c; openCh.has(c) ? openCh.delete(c) : openCh.add(c); drawChaps(); });
-  bindRows($('#chaps'));
+  bindRows($('#chaps')); drawTags();
 }
 
 /* ---------- 記録 ---------- */
@@ -1146,11 +1207,24 @@ function renderRec() {
     <div class="card"><h2>データの控え</h2><p class="muted" style="margin:0 0 8px">保存は自動です(${esc(SYNC[1])})。念のための控えを写したり、戻したりできます。</p>
       <div class="set"><button id="cpy">控えをコピー</button><button id="imp">控えから戻す</button></div>
       <textarea id="bk" hidden placeholder="控えを貼り付けて「戻す」を押す"></textarea><button class="btn sm sec" id="doimp" hidden style="margin-top:8px">戻す</button></div>
+    <div class="card"><h2>進み具合をリセット</h2><p class="muted" style="margin:0 0 8px">学ぶ・覚える・問題・写真クイズの記録、連続日数、カレンダーを最初の状態に戻します。</p>
+      <div class="set"><button id="rst">リセットする</button>${localStorage.getItem(PREV) ? '<button id="unrst">リセット前に戻す</button>' : ''}</div></div>
     <div class="card"><h2>この版</h2><p style="margin:0;font-weight:700" class="num">版 ${esc(VER.v || '')}</p><ul class="facts">${(VER.notes || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
     <p class="muted" style="text-align:center">教材: 公式テキスト第5版第2刷(2024年8月時点)と過去問3回分(2023年)。時事とテキスト外の遺産(佐渡島の金山・飛鳥・藤原の宮都)は、世界遺産検定の2025・2026年の資料と国・自治体の資料から(2026年12月15日に確認)。</p>`;
   $('#v-rec').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { ST.set.n = +b.dataset.n; save(); renderRec(); });
   bindRows($('#v-rec'));
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(ST)); toast('コピーしました'); } catch (e) { const t = $('#bk'); t.hidden = false; t.value = JSON.stringify(ST); t.select(); toast('下の文字を全部コピーしてください'); } };
+  $('#rst').onclick = () => {
+    openSheet(`<div class="dbody" style="padding-top:4px"><h2 style="margin:4px 0 8px;font-size:22px">進み具合をリセットしますか?</h2><p style="margin:0 0 6px">今の記録(解いた問題 ${tot}問・学んだもの ${Object.keys(ST.ln || {}).length}件)を消して、最初の状態に戻します。1日の問題数はそのままです。</p><p class="muted" style="margin:0 0 16px">まちがえて押したときは、「記録」の「リセット前に戻す」で戻せます。戻せるのは、最後のリセットの直前までです。</p>
+      <div style="display:grid;gap:10px"><button class="btn pri" id="rsty" style="background:var(--ng);color:var(--bg)">リセットする</button><button class="btn sec" data-close>やめる</button></div></div>`);
+    $('#rsty').onclick = () => { try { localStorage.setItem(PREV, JSON.stringify(ST)); } catch (e) { toast('控えを取れなかったので、リセットをやめました'); return; } ST = {v: 1, st: {}, days: {}, set: {n: ST.set.n || 20}, u: 0}; save(); closeSheet(); render(); toast('リセットしました'); };
+  };
+  if ($('#unrst')) $('#unrst').onclick = () => {
+    const j = JSON.parse(localStorage.getItem(PREV)), n = Object.values(j.days || {}).reduce((a, d) => a + d.n, 0);
+    openSheet(`<div class="dbody" style="padding-top:4px"><h2 style="margin:4px 0 8px;font-size:22px">リセット前に戻しますか?</h2><p style="margin:0 0 16px">リセット前の記録(解いた問題 ${n}問・学んだもの ${Object.keys(j.ln || {}).length}件)に戻します。リセットしてから今までの記録は消えます。</p>
+      <div style="display:grid;gap:10px"><button class="btn pri" id="unrsty">戻す</button><button class="btn sec" data-close>やめる</button></div></div>`);
+    $('#unrsty').onclick = () => { ST = Object.assign({v: 1, st: {}, days: {}, set: {n: 20}, u: 0}, j); save(); localStorage.removeItem(PREV); closeSheet(); render(); toast('戻しました'); };
+  };
   $('#imp').onclick = () => { $('#bk').hidden = false; $('#bk').value = ''; $('#doimp').hidden = false; };
   $('#doimp').onclick = () => { try { const j = JSON.parse($('#bk').value); if (!j.st || !j.days) throw 0; ST = Object.assign({v:1, st:{}, days:{}, set:{n:20}, u:0}, j); save(); toast('戻しました'); render(); } catch (e) { toast('控えの形が違います'); } };
 }
