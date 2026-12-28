@@ -141,6 +141,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .hp p,.hp li{font-size:15px;line-height:1.7}.hp p{margin:0 0 10px}.hp ul,.hp ol{margin:0 0 12px;padding-left:1.4em}.hp li{margin:4px 0}.hp .hd{display:grid;grid-template-columns:112px 1fr;gap:8px 12px;align-items:center;margin:0 0 14px;font-size:15px;line-height:1.5}.hp .hd>span:nth-child(odd){text-align:left}
 .dts{display:grid;gap:10px;margin-top:10px}.dts label,.rsr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dts label>span{flex:1;min-width:120px;font-weight:700;font-size:15px}.dts input{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);min-width:148px}.rsr input{flex:1;min-width:128px}.dte{color:var(--ng);font-weight:700;font-size:14px;margin:0;min-height:1.4em}
 .subb{color:inherit;font:inherit;padding:6px 0;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.pick>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 18px;font-weight:700;color:var(--mute)}.pick>summary::-webkit-details-marker{display:none}.pick>summary::after{content:'›';margin-left:auto;font-size:22px;transform:rotate(90deg)}.pick[open]>summary::after{transform:rotate(-90deg)}
 .stp{display:grid;gap:8px;margin:12px 0 14px}.stp button{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;text-align:left;background:var(--card2);border-radius:14px;padding:10px 12px;min-height:60px;color:var(--ink);width:100%}.stp .no{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:15px;background:var(--card);color:var(--mute)}.stp .now{outline:2px solid var(--pri);outline-offset:-2px}.stp .now .no{background:var(--pri);color:#fff}.stp .ok .no{background:var(--okbg);color:var(--ok)}.stp b.t{display:block;font-size:16px}.stp .d{font-size:13px;color:var(--mute);line-height:1.45}
 .crs{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:14px}.crb{display:flex;gap:4px;margin:10px 0 6px}.crb span{height:8px;border-radius:9px;background:var(--card2);overflow:hidden;display:block}.crb i{display:block;height:100%;background:var(--pri);border-radius:9px}
 .crl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:12px;color:var(--mute);margin-bottom:10px}.crl b{display:block;color:var(--ink);font-size:14px}.crl .on{color:var(--pri)}.crl .on b{color:var(--pri)}
@@ -749,7 +750,7 @@ function learnHomeInner() {
 function learnHomeHTML() { return LN ? `<div class="card" id="lhome">${learnHomeInner()}</div>` : ''; }
 function bindLearnHome() {
   const root = $('#lhome'); if (!root) return;
-  if ($('#cgo')) $('#cgo').onclick = () => startCourse(learnToday() < LEARNN);
+  if ($('#cgo')) $('#cgo').onclick = () => startCourse(learnedToday() < dayPlan().n);
   const go = b => startLearn(b.dataset.ch, b.dataset.site);
   const q = $('#lsrch'); if (q) q.oninput = () => { LNQ = q.value; const r = $('#lres'); r.innerHTML = learnResults(); r.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => go(b)); };
   root.querySelectorAll('#lres [data-ch]').forEach(b => b.onclick = () => go(b));
@@ -789,7 +790,7 @@ function bindLearnNav() {
     const c = S.list[S.i];
     if (c.learn) { ST.ln = ST.ln || {}; if (!ST.ln[c.learn]) ST.ln[c.learn] = today(); }
     S.i++;
-    if (S.course) { save(); if (S.goal && (learnToday() >= LEARNN || S.i >= S.list.length)) { learnBreak(); return; } if (S.i >= S.list.length) { closeStudy(); toast('ここまで読み終えました'); } else showQ(); return; }
+    if (S.course) { save(); if (S.goal && (learnedToday() >= dayPlan().n || S.i >= S.list.length)) { learnBreak(); return; } if (S.i >= S.list.length) { closeStudy(); toast('ここまで読み終えました'); } else showQ(); return; }
     ST.lp = ST.lp || {}; const chId = c.intro || c.ch;
     if (S.i >= S.list.length) { delete ST.lp[chId]; save(); closeStudy(); return; }
     ST.lp[chId] = S.i; save(); showQ();
@@ -870,10 +871,11 @@ function openHelp() {
     <p>★のない文は、この3回では出ていないだけで、これから出ることはあります。</p>
     <p>赤シートをONにすると、黄色と下線の語が「？」に変わります。押すと答えが出ます。</p></details>
   <details><summary>毎日の進め方</summary>
-    <p>ホームの一番上の「今日の勉強」を、上から順に進めます。青いボタンか、下の真ん中の▶を押すと、いつも次にすることが始まります。</p>
-    <ol><li><b>学ぶ</b>: 次の5件を読む</li><li><b>覚える</b>: 今日読んだものを赤シートで思い出し、2問ほどで確かめる</li><li><b>解く</b>: 復習の日が来た問題と、読んだものの新しい問題を解く</li></ol>
+    <p>ホームの青いボタンか、下の真ん中の▶を押すだけです。何をどれだけやるかはアプリが決め、いつも次にすることが始まります。</p>
+    <ol><li><b>学ぶ</b>: 今日の件数を読む。件数は、読み終わる目標の日から決まる</li><li><b>覚える</b>: 読んだものを赤シートで思い出し、2問ほどで確かめる</li><li><b>解く</b>: 復習の日が来た問題と、読んだものの新しい問題を解く</li></ol>
     <p>問題は、「学ぶ」で読んだものからだけ出ます。前に解いた問題でも、まだ読んでいないものは、読むまで出ません。</p>
-    <p>時間が足りない日は、1と2を優先してください。</p>
+    <p>途中でやめても大丈夫です。「覚える」が残った日は、次の日が「覚える」から始まります。</p>
+    <p>読み終わったあとと試験前の2週間は、土日に模試もすすめます。好きなものを勉強したいときは、「自分で選んで勉強する」を開きます。</p>
     <p>おすすめ順(合格コース)は、基礎12件 → 日本27件 → 時事28問 → 世界100件です。配点が高く範囲のせまいものを先にしています。公式の順番ではありません。</p>
     <p>好きな章から読みたいときは、その下のダイヤルで選べます。どちらで読んでも、進み具合は共通です。</p></details>
   <details><summary>画面ごとの説明</summary>
@@ -922,10 +924,11 @@ function courseWhy(id) {
   return n === 3 ? '過去問3回とも出た' : n ? '過去問に' + n + '回出た' : SITE[id].f === '日本' ? '日本は配点25点' : '2010年以降の登録';
 }
 const lnName = id => SITE[id] ? SITE[id].n : (LN.chapters[0].topics.find(t => t.id === id) || {}).title || '';
-function coursePace(left, tot, done) {
-  if (!left) return '読む分は終わりました。「覚える」「解く」「模試」で固めましょう。';
+function coursePace(left, tot, done, num) {
+  if (!left) return num ? 5 : '読む分は終わりました。「覚える」「解く」「模試」で固めましょう。';
   const {start: CSTART, end: CEND} = dts(), t = today(), study = (a, b) => { let n = 0; for (let d = a; d <= b; d = addD(d, 1)) if (!isRest(d)) n++; return n; };
   const md = d => +d.slice(5, 7) + '/' + +d.slice(8), per0 = e => Math.ceil(left / Math.max(1, study(t < CSTART ? CSTART : t, e))), ends = [CEND, addD(D.exam, -14), D.exam].filter(e => e >= t), end = ends.find(e => per0(e) <= 8) || ends[ends.length - 1] || t, per = per0(end); // 1日8件を超えるなら、終わる日を延ばす
+  if (num) return Math.min(10, Math.max(5, per));
   if (t < CSTART) return `${md(CSTART)}から1日${per}件で、${md(end)}に読み終わります。今から進めた分だけ楽になります。`;
   if (t > CEND || end !== CEND) return `1日${per}件で、${md(end)}に読み終わります。`;
   const diffN = done - Math.floor(tot * study(CSTART, addD(t, -1)) / study(CSTART, CEND));
@@ -951,18 +954,31 @@ function startCourse(goal) {
 }
 
 /* ---------- 今日の勉強(学ぶ → 覚える → 解く) ---------- */
-const LEARNN = 5;
+// その日の予定。日付が変わって最初に見たときに決めて、その日は変えない
+// n=読む件数 L=前の日までに読んで、まだ思い出していない件数 b=決めたときに済んでいた「覚える」 w=まだ解いていない時事
+function dayPlan() {
+  const t = today(); if (ST.dp && ST.dp.d === t) return ST.dp;
+  const ln = ST.ln || {}, rd = ST.rd || {}, R = courseStages().filter(g => g.t !== '時事'), tot = R.reduce((a, g) => a + g.ids.length, 0), lt = learnToday(), left = R.reduce((a, g) => a + g.left.length, 0) + lt;
+  return ST.dp = {d: t, n: coursePace(left, tot, tot - left, true), L: Object.keys(ln).filter(i => ln[i] < t && !rd[i]).length, b: Object.keys(rd).filter(i => rd[i] === t).length, w: newsLeft()};
+}
+function newsLeft() { return courseBase().n.filter(i => !ST.st[i]).length; }
+function learnedToday() { return learnToday() + Math.max(0, dayPlan().w - newsLeft()); }
+function readGoal() { const p = dayPlan(); return p.L ? p.b + Math.min(10, p.L) : p.n; }
+function mockDue() { // 読み終わったあとと、試験前の2週間は、週末に模試をすすめる
+  const t = today(), m = ST.mock || [], w = parse(t).getDay(), l = m.length ? m[m.length - 1].d : '';
+  return (w === 0 || w === 6) && t < D.exam && (!l || diff(l, t) >= 6) && (courseStages().every(g => !g.left.length) || diff(t, D.exam) <= 14);
+}
 function learnToday() { const t = today(), ln = ST.ln || {}; return Object.keys(ln).filter(k => ln[k] === t).length; }
-function newsToday() { const t = today(); return courseBase().n.filter(i => (ST.st[i] || {}).l === t).length; }
 function daySteps() {
-  const p = plan(), RT = readToday(), t = today(), ln = ST.ln || {}, rd = ST.rd || {}, G = courseStages(), now = G.find(g => g.left.length), news = now && now.t === '時事';
-  const ld = learnToday() + (news ? newsToday() : 0), nextN = now ? now.left[0] : null;
+  const p = plan(), RT = readToday(), Y = dayPlan(), RG = readGoal(), t = today(), ln = ST.ln || {}, rd = ST.rd || {}, G = courseStages(), now = G.find(g => g.left.length), news = now && now.t === '時事';
+  const ld = learnedToday(), nextN = now ? now.left[0] : null;
   const fresh = Object.keys(ln).filter(i => ln[i] === t && !rd[i]).length, pool = Object.keys(ln).filter(i => rd[i] !== t).length;
-  return [
-    {k: 'learn', t: '学ぶ', ok: ld >= LEARNN || !now, c: `${Math.min(ld, 99)} / ${LEARNN}`, d: !now ? 'コースは全部読み終わりました' : ld >= LEARNN ? '今日の分を読みました' : news ? '時事の問題を10問解いて覚えます' : '次は「' + lnName(nextN) + '」'},
-    {k: 'read', t: '覚える', ok: RT.done >= READN || (!pool && RT.done > 0), none: !RT.avail, c: `${RT.done} / ${READN}`, d: !RT.avail ? '読んだものがここに出ます' : fresh ? `今日読んだ${fresh}件を、赤シートと問題で` : RT.done >= READN ? '今日の分を思い出しました' : '前に読んだものを、赤シートと問題で'},
+  const A = [
+    {k: 'learn', t: '学ぶ', ok: ld >= Y.n || !now, c: `${Math.min(ld, 99)} / ${Y.n}`, d: !now ? 'コースは全部読み終わりました' : ld >= Y.n ? '今日の分を読みました' : news ? '時事の問題を10問解いて覚えます' : '次は「' + lnName(nextN) + '」'},
+    {k: 'read', t: '覚える', ok: RT.done >= RG || (!pool && RT.done > 0), none: !RT.avail, c: `${RT.done} / ${RG}`, d: !RT.avail ? '読んだものがここに出ます' : RT.done >= RG ? '今日の分を思い出しました' : Y.L ? '前の日に読んだものを、赤シートと問題で' : fresh ? `今日読んだ${fresh}件を、赤シートと問題で` : '前に読んだものを、赤シートと問題で'},
     {k: 'solve', t: '解く', ok: !(p.rev + p.nw) && (p.done > 0 || !p.left), none: !(p.rev + p.nw) && !p.done, c: `${p.done} / ${p.n}問`, d: p.rev + p.nw ? [p.rev ? `復習${p.rev}問` : '', p.nw ? `新しい問題${p.nw}問` : ''].filter(Boolean).join('・') : p.done ? '今日の分は終わりました' : '読んだものの問題がここに出ます'}
   ];
+  return Y.L ? [A[1], A[0], A[2]] : A; // 前の日の分が残っていれば、「覚える」から
 }
 function nextStep() { return daySteps().find(s => !s.ok && !s.none) || null; }
 function goStep(k) {
@@ -970,18 +986,19 @@ function goStep(k) {
   if (k === 'learn') startCourse(!s.ok); else if (k === 'read') startRead(s.ok); else startToday(s.ok || s.none);
 }
 function dayHTML() {
-  const G = daySteps(), nx = G.find(s => !s.ok && !s.none);
-  return `<div class="card"><div class="row"><h2 style="margin:0">今日の勉強</h2><span class="sp"></span><span class="muted" style="font-size:13px">上から順に</span></div>
+  const G = daySteps(), nx = G.find(s => !s.ok && !s.none), mk = !nx && mockDue(), R = courseStages().filter(g => g.t !== '時事'), tot = R.reduce((a, g) => a + g.ids.length, 0), dn = R.reduce((a, g) => a + g.done, 0);
+  return `<div class="card"><div class="row"><h2 style="margin:0">今日の勉強</h2><span class="sp"></span><span class="muted" style="font-size:13px">ボタンを押すだけで進みます</span></div>
     <div class="stp">${G.map((s, i) => `<button data-stp="${s.k}" class="${s === nx ? 'now' : s.ok ? 'ok' : ''}"><span class="no">${s.ok ? '✓' : i + 1}</span><span><b class="t">${s.t}</b><span class="d">${esc(s.d)}</span></span><span class="num muted">${s.c}</span></button>`).join('')}</div>
-    <button class="btn pri" id="dgo">${nx ? `${G.indexOf(nx) + 1}. ${nx.t}${G.some(s => s.ok) ? 'へ進む' : 'から始める'}` : 'もう少し解く(10問)'}</button>
-    ${nx ? '' : '<p class="muted" style="margin:10px 0 0;text-align:center">今日の分は全部終わりました。続きは明日で大丈夫です。</p>'}</div>`;
+    <button class="btn pri" id="dgo">${nx ? `${G.indexOf(nx) + 1}. ${nx.t}${G.some(s => s.ok) ? 'へ進む' : 'から始める'}` : mk ? '模試をする(60分)' : 'もう少し解く(10問)'}</button>
+    <p class="muted" style="margin:12px 0 0;text-align:center;font-size:13px">${nx ? coursePace(tot - dn, tot, dn) : mk ? '今日の分は終わりました。時間があれば、今週の模試をしましょう。' : '今日の分は全部終わりました。続きは明日で大丈夫です。'}</p></div>`;
 }
-function startNext() { const s = nextStep(); if (s) goStep(s.k); else startToday(true); }
-function learnBreak() { // 5件読んだところで区切る
-  $('#sw').innerHTML = `<div class="done"><div class="muted">学ぶ</div><div class="big num" style="margin-top:10px">${learnToday()}<span style="font-size:28px;color:var(--mute)">件</span></div><div class="muted">今日の分を読みました</div>
-    <p style="margin:22px 0 0">次は「覚える」です。今読んだものを、赤シートと問題で思い出します。</p>
-    <div style="display:grid;gap:10px;margin-top:22px"><button class="btn pri" id="nst">覚えるへ進む</button><button class="btn sec" id="lmore">もっと読む</button><button class="btn sec" id="home">ホームに戻る</button></div></div>`;
-  $('#nst').onclick = () => { closeStudy(); startRead(readToday().left === 0); };
+function startNext() { const s = nextStep(); if (s) goStep(s.k); else if (mockDue()) startMock(); else startToday(true); }
+function learnBreak() { // 今日の件数を読んだところで区切る
+  const nx = nextStep();
+  $('#sw').innerHTML = `<div class="done"><div class="muted">学ぶ</div><div class="big num" style="margin-top:10px">${learnToday()}<span style="font-size:28px;color:var(--mute)">件</span></div><div class="muted">${nx && nx.k === 'learn' ? 'ここまで読みました' : '今日の分を読みました'}</div>
+    <p style="margin:22px 0 0">${!nx ? '今日の分は全部終わりました。' : nx.k === 'learn' ? (z => z && z.t === '時事' ? '続けて、時事の問題を解いて覚えます。' : 'もう少しだけ読みます。')(courseStages().find(g => g.left.length)) : nx.k === 'read' ? '次は「覚える」です。今読んだものを、赤シートと問題で思い出します。' : '次は「解く」です。今読んだものは、明日の最初に「覚える」で思い出します。'}</p>
+    <div style="display:grid;gap:10px;margin-top:22px">${nx ? `<button class="btn pri" id="nst">次は「${nx.t}」へ進む</button>` : ''}<button class="btn sec" id="lmore">もっと読む</button><button class="btn sec" id="home">ホームに戻る</button></div></div>`;
+  if (nx) $('#nst').onclick = () => { closeStudy(); startNext(); };
   $('#lmore').onclick = () => { S.goal = false; if (S.i >= S.list.length) { closeStudy(); startCourse(false); } else showQ(); }; $('#home').onclick = closeStudy; window.scrollTo(0, 0); $('#study').scrollTop = 0;
 }
 
@@ -990,11 +1007,11 @@ const READN = 5;
 function readToday() {
   const t = today(), rd = ST.rd || {};
   const done = Object.keys(rd).filter(k => rd[k] === t).length;
-  return {done, left: Math.max(0, READN - done), total: Object.keys(rd).length, avail: Object.keys(ST.ln || {}).length};
+  return {done, left: Math.max(0, readGoal() - done), total: Object.keys(rd).length, avail: Object.keys(ST.ln || {}).length};
 }
 function startRead(more) {
   const rd = ST.rd || {}, ln = ST.ln || {}, r = readToday(), n = more ? READN : r.left || READN, t = today();
-  const pool = Object.keys(ln).filter(id => rd[id] !== t).sort((a, b) => (ln[b] === t && !rd[b] ? 1 : 0) - (ln[a] === t && !rd[a] ? 1 : 0) || (rd[a] ? 1 : 0) - (rd[b] ? 1 : 0) || String(rd[a] || ln[a]).localeCompare(String(rd[b] || ln[b])));
+  const pool = Object.keys(ln).filter(id => rd[id] !== t).sort((a, b) => (rd[a] ? 1 : 0) - (rd[b] ? 1 : 0) || String(rd[a] || ln[a]).localeCompare(String(rd[b] || ln[b])));
   const next = pool.slice(0, n);
   if (!next.length) { toast(Object.keys(ln).length ? '今日の分は終わりました' : '先に「学ぶ」で読んでください。読んだものがここに出ます'); return; }
   const list = [];
@@ -1018,7 +1035,7 @@ function startReview(only) {
   S = {title: '見直す', review: true, list: ids.map(id => ({card: id})), i: 0, ok: 0, ng: 0, t0: Date.now(), before: predict().total, again: new Set(), learned: new Set()};
   $('#study').classList.add('on'); document.body.style.overflow = 'hidden'; showQ();
 }
-const VER = {"v": "2026.12.28", "notes": ["ホームの一番上に「今日の勉強」を置いた。学ぶ → 覚える → 解く の順に、ボタンを押すだけで進める。", "「覚える」は、今日読んだものから出る。基礎知識も問題で確かめる。", "「解く」(今までの「今日の15分」)は、読んだものの問題だけが出る。範囲は「記録」で変えられる。", "復習の日より前に正解しても、次の間隔はのびないようにした。"]}; // 版の表示はここ(データを変えない更新でも版を上げられる)
+const VER = {"v": "2026.12.28-2", "notes": ["ホームの青いボタンを押すだけで、その日にやることが順番に始まる。", "前の日の「覚える」が残っていれば、次の日は「覚える」から始まる。", "1日に読む件数は、読み終わる目標の日から自動で決まる。", "章のダイヤル・写真クイズ・模試などは「自分で選んで勉強する」にまとめた。"]}; // 版の表示はここ(データを変えない更新でも版を上げられる)
 /* ---------- 写真クイズ(写真だけで遺産を当てる。復習の間隔は変えない) ---------- */
 const PQN = 10;
 function pqPhotos(id) {
@@ -1182,6 +1199,7 @@ function calHTML() {
   }
   return h;
 }
+let pickOpen = false;
 function renderHome() {
   const P = predict(), RT = readToday(), left = Math.max(0, diff(today(), D.exam)), v = P.total;
   const need = Math.max(0, 60 - v);
@@ -1197,6 +1215,7 @@ function renderHome() {
       <div class="fbars">${FIELDS.map(f => { const x = P.f[f]; return `<div class="fbar f-${f}"><span>${f === '基礎' ? '基礎' : f === 'その他' ? '時事' : f}</span><span class="tr"><i style="width:100%"></i><b style="width:${(x.est * 100).toFixed(1)}%"></b></span><span class="v num">${x.score.toFixed(1)} / ${x.pts}</span></div>`; }).join('')}</div>
       <p class="muted" style="margin:10px 0 0">配点(基礎20・日本25・文化35・自然10・時事10)に、分野ごとの覚え具合を掛けて足した数字です。</p>
     </div>
+    <details class="pick" id="pick"${pickOpen ? ' open' : ''}><summary>自分で選んで勉強する</summary>
     ${learnHomeHTML()}
     ${RT.avail ? `<div class="card today"><div class="row"><h2 style="margin:0">もっと復習する</h2><span class="sp"></span><span class="num muted">学んだ ${RT.avail}件</span></div>
       <p class="muted" style="margin:6px 0 10px">${(k => k ? `まだ思い出していないものが${k}件あります。` : '')(Object.keys(ST.ln || {}).filter(x => !(ST.rd || {})[x]).length)}「見直す」は、読んだもの全部を好きなだけめくれます。</p>
@@ -1211,6 +1230,7 @@ function renderHome() {
       <p class="muted" style="margin:6px 0 10px">本番と同じ60問・60分。答え合わせは最後にまとめて出ます。分野ごとの問題数は配点に合わせています。</p>
       <button class="btn sec" id="mgo">模試をはじめる</button>
     </div>
+    </details>
     <div class="card">
       <div class="row"><h2 style="margin:0;white-space:nowrap">学習カレンダー</h2><span class="sp"></span><button class="btn sm sec" id="cp" aria-label="前の月" style="padding:6px 12px">‹</button><b class="num" style="white-space:nowrap;font-size:15px;text-align:center">${calM ? calM.replace('-', '年') + '月' : ''}</b><button class="btn sm sec" id="cn" aria-label="次の月" style="padding:6px 12px">›</button></div>
       <div class="streak" style="margin-top:10px"><div><b class="num">${st}</b><span class="muted">日連続</span></div><div><b class="num">${Object.values(ST.days).filter(d => d.n).length}</b><span class="muted">勉強した日</span></div><div><b class="num">${tot}</b><span class="muted">解いた問題</span></div></div>
@@ -1227,6 +1247,7 @@ function renderHome() {
   if ($('#rvw')) $('#rvw').onclick = () => startReview();
   $('#mgo').onclick = () => startMock();
   bindLearnHome();
+  $('#pick').ontoggle = e => { if (pickOpen === e.target.open) return; pickOpen = e.target.open; if (pickOpen) bindLearnHome(); };
   $('#cp').onclick = () => { const d = parse(calM + '-01'); d.setMonth(d.getMonth() - 1); calM = ymd(d).slice(0, 7); renderHome(); };
   $('#cn').onclick = () => { const d = parse(calM + '-01'); d.setMonth(d.getMonth() + 1); calM = ymd(d).slice(0, 7); renderHome(); };
 }
